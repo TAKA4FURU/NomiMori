@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NomiMori">
+<meta name="theme-color" content="#14121c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>NomiMori</title>
+<style>
+:root{--bg:#14121c;--card:#211e2d;--card2:#2b2739;--line:#3a3550;--tx:#f3f0fa;--sub:#a8a2bd;--acc:#f5b941;--blue:#4aa8ff;--green:#4cd28a;--red:#ff5d6c;--orange:#ff9a3d;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-size:16px}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--card2);padding:10px 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97);filter:brightness(1.2)}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+textarea{min-height:70px}
+label{display:block;color:var(--sub);font-size:13px;margin:10px 0 4px}
+h2{font-size:20px;margin:18px 0 10px}h3{font-size:16px;margin:14px 0 8px;color:var(--sub)}
+.wrap{padding:12px 14px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sub{color:var(--sub);font-size:13px}.small{font-size:12px}
+.big{font-size:22px;font-weight:700;padding:18px;border-radius:18px;width:100%}
+.pri{background:var(--acc);color:#241a00}.blue{background:var(--blue);color:#001a33}.danger{background:var(--red);color:#fff}.ghost{background:transparent;border:1px solid var(--line)}
+.sel{outline:3px solid var(--acc);background:#3b3320}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 0;max-width:640px;margin:0 auto}
+header b{font-size:20px;letter-spacing:.5px}header .ver{color:var(--sub);font-size:12px;margin-left:6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#1b1826ee;backdrop-filter:blur(10px);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:20}
+nav button{flex:1;background:none;padding:6px 0;font-size:11px;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:22px}nav button.on{color:var(--acc)}
+.drink{min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15px;font-weight:700;border-radius:18px;background:var(--card2);padding:8px}
+.drink .em{font-size:32px}.drink .d{font-size:11px;color:var(--sub);font-weight:400}
+.water{background:#173a5c;min-height:80px;font-size:20px;font-weight:700;border-radius:18px;width:100%}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0}
+.stat .v{font-size:26px;font-weight:800}
+.bacbox{text-align:center;padding:10px 0 4px}
+.bacbox .v{font-size:44px;font-weight:900;line-height:1}
+.warn{background:#3a1d22;border:1px solid #6b2a35;color:#ffc6cc;border-radius:12px;padding:10px;font-size:12.5px;line-height:1.5}
+.bar{height:14px;background:var(--card2);border-radius:8px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--acc),var(--red))}
+.list .it{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.list .it:last-child{border:0}.list .it .grow{flex:1}
+.x{background:none;color:var(--red);font-size:20px;padding:4px 10px}
+.timein{width:128px;padding:6px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.thumbs .ph{aspect-ratio:1;background:var(--card2) center/cover no-repeat;border-radius:10px;position:relative}
+.thumbs .ph small{position:absolute;left:4px;bottom:4px;right:4px;font-size:10px;background:#000a;border-radius:6px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet{position:fixed;inset:0;background:#000b;z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+#sheet .close{float:right}
+#toast{position:fixed;min-width:280px;justify-content:space-between;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f3f0fa;color:#14121c;border-radius:14px;padding:12px 14px;display:none;gap:12px;align-items:center;z-index:60;box-shadow:0 6px 24px #0008;max-width:92vw;font-weight:600}
+#toast.on{display:flex}#toast button{background:#14121c;color:#fff;padding:8px 12px}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:480px;margin:0 auto}
+#lock h1{font-size:34px;margin:0 0 4px}
+.face{font-size:30px;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.face small{font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:10px}
+.chart div{flex:1;border-radius:4px 4px 0 0;min-height:3px;position:relative}
+.chart div span{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:9px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--sub);font-weight:400;font-size:12px}
+.banner{background:var(--orange);color:#2a1300;border-radius:14px;padding:14px;font-weight:800;font-size:18px;text-align:center;margin-bottom:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--card2);font-size:12px;margin-right:4px}
+#viewer{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}
+#viewer.on{display:flex}#viewer img{flex:1;object-fit:contain;width:100%;min-height:0}
+#viewer .bt{padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#111}
+</style>
+</head>
+<body>
+<div id="lock"></div>
+<header><div><b>🍶 NomiMori</b><span class="ver" id="ver"></span></div><button class="ghost small" id="lockBtn">🔒 ロック</button></header>
+<main class="wrap" id="view"></main>
+<nav id="nav">
+  <button data-tab="now"><span>🍻</span>今夜</button>
+  <button data-tab="log"><span>📒</span>記録</button>
+  <button data-tab="food"><span>📷</span>グルメ</button>
+  <button data-tab="stats"><span>📈</span>分析</button>
+  <button data-tab="set"><span>⚙️</span>設定</button>
+</nav>
+<div id="sheet"><div class="in" id="sheetIn"></div></div>
+<div id="toast"><span id="toastMsg"></span><button id="toastBtn">取り消す</button></div>
+<div id="viewer"><img id="viewerImg" alt=""><div class="bt" id="viewerBt"></div></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileLib" accept="image/*" multiple hidden>
+<input type="file" id="fileImport" accept=".json,application/json" hidden>
+<script>
+'use strict';
+const VERSION = '0.1';
+document.getElementById('ver').textContent = 'v' + VERSION;
+
+/* ================= 共通 ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pad = n => String(n).padStart(2, '0');
+const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const ymd = ts => { const d = new Date(ts); return d.getFullYear() + '/' + (d.getMonth()+1) + '/' + d.getDate() + '(' + '日月火水木金土'[d.getDay()] + ')'; };
+const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m/60) + ':' + pad(m % 60); };
+const grams = d => d.ml * d.abv / 100 * 0.8;
+const BEER_G = 350 * 0.05 * 0.8; // 中ジョッキ1杯 = 14g
+
+/* ================= IndexedDB ================= */
+let dbp;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('nomimori', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('photos'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function idb(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, mode); const st = tx.objectStore(store);
+    const r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error);
+  });
+}
+const kvGet = k => idb('kv', 'readonly', s => s.get(k));
+const kvSet = (k, v) => idb('kv', 'readwrite', s => s.put(v, k));
+const phGet = k => idb('photos', 'readonly', s => s.get(k));
+const phSet = (k, v) => idb('photos', 'readwrite', s => s.put(v, k));
+const phDel = k => idb('photos', 'readwrite', s => s.delete(k));
+const phKeys = () => idb('photos', 'readonly', s => s.getAllKeys());
+
+/* ================= 暗号化 (AES-GCM / PBKDF2) ================= */
+const enc8 = new TextEncoder(), dec8 = new TextDecoder();
+let KEY = null;
+async function deriveKey(pw, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', enc8.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function encBytes(bytes, key = KEY) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, bytes));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function decBytes(buf, key = KEY) {
+  const u = new Uint8Array(buf);
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:u.slice(0,12)}, key, u.slice(12)));
+}
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+/* ================= データ ================= */
+const DEFAULT_PRESETS = [
+  {id:'beer',  em:'🍺', name:'ビール中ジョッキ', ml:350, abv:5},
+  {id:'beer5', em:'🥫', name:'ビール 500缶',    ml:500, abv:5},
+  {id:'high',  em:'🥃', name:'ハイボール',       ml:350, abv:7},
+  {id:'sour',  em:'🍋', name:'サワー・チューハイ', ml:350, abv:5},
+  {id:'strong',em:'⚡', name:'ストロング系',     ml:350, abv:9},
+  {id:'wine',  em:'🍷', name:'ワイン グラス',    ml:120, abv:12},
+  {id:'sake',  em:'🍶', name:'日本酒 1合',       ml:180, abv:15},
+  {id:'shochu',em:'🫗', name:'焼酎 割り1杯',     ml:60,  abv:25},
+  {id:'whisky',em:'🥃', name:'ウイスキー シングル', ml:30, abv:40},
+  {id:'cock',  em:'🍸', name:'カクテル',          ml:150, abv:10},
+];
+let state = null; // {settings, sessions, photos}
+function blankState() {
+  return {
+    settings: { sex:'m', age:'', height:'', weight:'', ntfyTopic:'nomimori-' + Math.random().toString(36).slice(2, 10),
+      photoSize:1280, autoLockMin:30, presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)) },
+    sessions: [], photos: []
+  };
+}
+let saveTimer = null;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!KEY || !state) return;
+  await kvSet('main', await encBytes(enc8.encode(JSON.stringify(state))));
+}
+const activeSession = () => state.sessions.find(s => !s.end);
+const sessionById = id => state.sessions.find(s => s.id === id);
+
+/* ================= ロック画面 ================= */
+async function showLock() {
+  KEY = null; state = null;
+  const meta = await kvGet('meta');
+  const L = $('#lock'); L.style.display = 'flex';
+  if (!meta) {
+    L.innerHTML = `<h1>🍶 NomiMori</h1><p class="sub">二日酔いを防ぐ、飲みの記録帳。<br>はじめにパスワードを決めてください。記録はこのiPhoneの中に暗号化して保存されます。</p>
+      <label>パスワード（4文字以上）</label><input type="password" id="pw1" autocomplete="new-password">
+      <label>もう一度</label><input type="password" id="pw2" autocomplete="new-password">
+      <p class="warn">パスワードを忘れると記録は二度と開けません（誰にも復元できません）。</p>
+      <button class="big pri" id="pwGo" style="margin-top:12px">はじめる</button>`;
+    $('#pwGo').onclick = async () => {
+      const a = $('#pw1').value, b = $('#pw2').value;
+      if (a.length < 4) return alert('4文字以上にしてください');
+      if (a !== b) return alert('2回の入力が違います');
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 300000;
+      KEY = await deriveKey(a, salt, iter);
+      await kvSet('meta', {salt: b64(salt), iter, check: await encBytes(enc8.encode('nomimori'))});
+      state = blankState(); await saveNow(); unlocked();
+    };
+  } else {
+    L.innerHTML = `<h1>🍶 NomiMori</h1><p class="sub">パスワードを入力してください</p>
+      <input type="password" id="pw1" autocomplete="current-password" style="font-size:22px;padding:14px">
+      <button class="big pri" id="pwGo" style="margin-top:14px">開く</button><p class="sub" id="pwMsg"></p>`;
+    const go = async () => {
+      $('#pwMsg').textContent = '確認中…';
+      try {
+        const k = await deriveKey($('#pw1').value, unb64(meta.salt), meta.iter);
+        await decBytes(meta.check, k); KEY = k;
+        const m = await kvGet('main');
+        state = m ? JSON.parse(dec8.decode(await decBytes(m))) : blankState();
+        migrate(); unlocked();
+      } catch (e) { $('#pwMsg').textContent = 'パスワードが違います'; }
+    };
+    $('#pwGo').onclick = go; $('#pw1').onkeydown = e => { if (e.key === 'Enter') go(); };
+    setTimeout(() => $('#pw1').focus(), 100);
+  }
+}
+function migrate() {
+  const d = blankState();
+  state.settings = Object.assign(d.settings, state.settings || {});
+  state.sessions ||= []; state.photos ||= [];
+}
+function unlocked() {
+  $('#lock').style.display = 'none'; $('#lock').innerHTML = '';
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  go(activeSession() ? 'now' : (TAB || 'now'));
+}
+$('#lockBtn').onclick = async () => { await saveNow(); revokeAll(); showLock(); };
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hiddenAt = Date.now(); saveNow(); }
+  else if (KEY && state && hiddenAt && Date.now() - hiddenAt > state.settings.autoLockMin * 60000) { revokeAll(); showLock(); }
+  else if (KEY) render();
+});
+
+/* ================= UI基盤 ================= */
+let TAB = 'now';
+function go(tab) { TAB = tab; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); render(); window.scrollTo(0, 0); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
+function render() {
+  if (!state) return;
+  ({now:renderNow, log:renderLog, food:renderFood, stats:renderStats, set:renderSet})[TAB]();
+}
+function openSheet(html, onClose) {
+  $('#sheetIn').innerHTML = `<button class="close ghost" id="shClose">閉じる</button>` + html;
+  $('#sheet').classList.add('on');
+  $('#shClose').onclick = () => { closeSheet(); onClose && onClose(); };
+}
+function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetIn').innerHTML = ''; }
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') { closeSheet(); render(); } });
+let toastT, toastUndo;
+function toast(msg, undo) {
+  $('#toastMsg').textContent = msg; toastUndo = undo;
+  $('#toastBtn').style.display = undo ? '' : 'none';
+  $('#toast').classList.add('on'); clearTimeout(toastT);
+  toastT = setTimeout(() => $('#toast').classList.remove('on'), undo ? 5000 : 2200);
+}
+$('#toastBtn').onclick = () => { toastUndo && toastUndo(); toastUndo = null; $('#toast').classList.remove('on'); };
+// 連打防止（酔っていても二重登録しにくく）
+let lastTap = 0;
+const guard = () => { const n = Date.now(); if (n - lastTap < 450) return false; lastTap = n; return true; };
+function timeToTs(baseTs, hhmm) {
+  const [h, m] = hhmm.split(':').map(Number); const d = new Date(baseTs); d.setHours(h, m, 0, 0);
+  let t = d.getTime(); if (t < baseTs - 3 * 3600000) t += 86400000; return t;
+}
+function dtLocal(ts) { const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+/* ================= 血中アルコール推定 ================= */
+function profileOK() { const p = state.settings; return +p.weight > 0 && +p.height > 0; }
+function simulate(s, nowTs) {
+  const p = state.settings; if (!profileOK() || !s.drinks.length) return null;
+  const W = +p.weight, H = +p.height, age = +p.age || 35;
+  const tbw = p.sex === 'f' ? (-2.097 + 0.1069 * H + 0.2466 * W) : (2.447 - 0.09516 * age + 0.1074 * H + 0.3362 * W);
+  const r = clamp(tbw / (0.8 * W), 0.45, 0.85);           // Watson式による分布係数
+  const absMs = ({none:30, light:60, full:90}[s.food || 'light']) * 60000; // 食事で吸収がゆっくりに
+  const elim = 0.15 * r * W / 60;                         // 1分あたり分解量(g)  β=0.15 g/L/h
+  const ds = s.drinks.map(d => ({t:d.t, g:grams(d)})).sort((a, b) => a.t - b.t);
+  const frac = (d, t) => clamp((t - d.t) / absMs, 0, 1);
+  const last = ds[ds.length - 1].t + absMs, step = 60000;
+  let body = 0, peak = 0, peakT = ds[0].t, bacNow = 0, zeroT = null;
+  for (let t = ds[0].t; t < ds[0].t + 72 * 3600000; t += step) {
+    let a = 0; for (const d of ds) a += d.g * (frac(d, t + step) - frac(d, t));
+    body = Math.max(0, body + a - elim);
+    const bac = body / (r * W);                           // g/L = mg/mL
+    if (bac > peak) { peak = bac; peakT = t; }
+    if (t <= nowTs) bacNow = bac;
+    if (t > last && body <= 0) { zeroT = t; break; }
+  }
+  if (nowTs < ds[0].t) bacNow = 0;
+  return {bac: bacNow, peak, peakT, zeroT};
+}
+function bacLabel(b) {
+  if (b < 0.2) return ['ほぼしらふ', 'var(--green)'];
+  if (b < 0.5) return ['爽快期', 'var(--green)'];
+  if (b < 1.1) return ['ほろ酔い期', 'var(--acc)'];
+  if (b < 1.6) return ['酩酊初期', 'var(--orange)'];
+  if (b < 3.1) return ['酩酊期（危険）', 'var(--red)'];
+  return ['泥酔期（とても危険）', 'var(--red)'];
+}
+const DISCLAIMER = `<div class="warn">⚠️ 表示は体格から計算した<b>おおまかな推定値</b>です。体質・体調・飲む速さで大きく変わります。<b>運転してよいかの判断には絶対に使えません。</b>飲んだら運転しないでください。</div>`;
+
+/* ================= 統計 ================= */
+function sStats(s) {
+  const g = s.drinks.reduce((a, d) => a + grams(d), 0);
+  const sim = simulate(s, s.end || Date.now());
+  return {g, n: s.drinks.length, water: (s.waters || []).length, peak: sim ? sim.peak : null,
+    hours: s.drinks.length ? ((s.end || Date.now()) - s.start) / 3600000 : 0};
+}
+function threshold() {
+  const pts = state.sessions.filter(s => s.end && s.check && s.drinks.length).map(s => ({g: sStats(s).g, bad: s.check.hang >= 2}));
+  if (pts.length < 3) return {need: 3 - pts.length, n: pts.length};
+  const bad = pts.filter(p => p.bad), good = pts.filter(p => !p.bad);
+  if (!bad.length) return {allgood: true, max: Math.max(...good.map(p => p.g)), n: pts.length};
+  if (!good.length) return {allbad: true, min: Math.min(...bad.map(p => p.g)), n: pts.length};
+  const vals = [...new Set(pts.map(p => p.g))].sort((a, b) => a - b);
+  let best = null;
+  for (let i = 0; i < vals.length - 1; i++) {
+    const c = (vals[i] + vals[i + 1]) / 2;
+    const err = good.filter(p => p.g >= c).length + bad.filter(p => p.g < c).length;
+    if (!best || err < best.err) best = {c, err};
+  }
+  return {g: best.c, err: best.err, n: pts.length};
+}
+
+/* ================= 通知 (ntfy) ================= */
+async function ntfy(message, title, atTs, tags) {
+  const topic = state.settings.ntfyTopic; if (!topic) return null;
+  const body = {topic, title, message, tags: tags || [], priority: 4};
+  if (atTs) { if (atTs < Date.now() + 20000) return null; body.delay = String(Math.floor(atTs / 1000)); }
+  try {
+    const r = await fetch('https://ntfy.sh/', {method: 'POST', body: JSON.stringify(body)});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(); return j.id || null;
+  } catch (e) { toast('通知の予約に失敗（電波を確認）'); return null; }
+}
+async function ntfyCancel(ids) {
+  for (const id of ids || []) { try { await fetch(`https://ntfy.sh/${encodeURIComponent(state.settings.ntfyTopic)}/${id}`, {method: 'DELETE'}); } catch (e) {} }
+}
+async function scheduleReturn(s) {
+  await ntfyCancel(s.notif); s.notif = [];
+  if (!s.returnAt || s.end) { save(); return; }
+  const a = await ntfy(`あと15分で帰る時間（${hm(s.returnAt)}）です。お水を1杯どうぞ💧`, 'NomiMori：そろそろ', s.returnAt - 15 * 60000, ['hourglass']);
+  const b = await ntfy(`帰る予定の${hm(s.returnAt)}になりました。今日はここまで！`, 'NomiMori：帰る時間です', s.returnAt, ['house']);
+  s.notif = [a, b].filter(Boolean); save();
+  if (s.notif.length) toast(`${hm(s.returnAt)} の通知を予約しました`);
+}
+function nextCheckTime(end) { const d = new Date(end); d.setHours(10, 0, 0, 0); let t = d.getTime(); while (t < end + 4 * 3600000) t += 86400000; return t; }
+
+/* ================= 今夜タブ ================= */
+function pendingCheck() { return state.sessions.filter(s => s.end && !s.check && s.drinks.length && Date.now() > s.end + 3 * 3600000).sort((a, b) => b.end - a.end)[0]; }
+function renderNow() {
+  const v = $('#view'); const s = activeSession();
+  if (!s) {
+    const pc = pendingCheck();
+    v.innerHTML = `
+      ${pc ? `<div class="card" style="border:2px solid var(--acc)"><b>☀️ ${ymd(pc.start)}の飲み、翌日の調子はどう？</b><p class="sub">体調と楽しさを記録すると「二日酔いになる量」の目安がわかってきます。</p><button class="big pri" id="ckGo">体調をつける</button></div>` : ''}
+      ${!profileOK() ? `<div class="card"><b>まず身長・体重を設定してください</b><p class="sub">血中アルコールの推定に使います。</p><button class="pri" onclick="go('set')">設定へ</button></div>` : ''}
+      <button class="big pri" id="startBtn" style="padding:34px;font-size:28px;margin:10px 0 14px">🍻 飲み始める</button>
+      <button class="ghost" id="pastBtn" style="width:100%">🕘 あとから記録する（過去の飲み会）</button>
+      ${tipCard()}`;
+    $('#startBtn').onclick = startSheet;
+    $('#pastBtn').onclick = pastSheet;
+    if (pc) $('#ckGo').onclick = () => checkSheet(pc);
+    return;
+  }
+  const st = sStats(s), sim = simulate(s, Date.now()), th = threshold();
+  const left = s.returnAt ? s.returnAt - Date.now() : null;
+  const [lab, col] = sim ? bacLabel(sim.bac) : ['—', 'var(--sub)'];
+  const ratio = th.g ? st.g / th.g : null;
+  v.innerHTML = `
+    ${left !== null && left <= 0 ? `<div class="banner">🏠 帰る時間を ${dur(-left)} 過ぎています</div>` : ''}
+    <div class="card">
+      <div class="stat"><span class="sub">飲み始めてから</span><span class="v" id="elapsed">${dur(Date.now() - s.start)}</span></div>
+      <div class="stat"><span class="sub">帰る予定 ${s.returnAt ? hm(s.returnAt) : '未定'}</span><span class="v" style="color:${left !== null && left < 15 * 60000 ? 'var(--orange)' : 'inherit'}">${left === null ? '<button class="small" id="setRet">決める</button>' : left > 0 ? 'あと ' + dur(left) : '超過'}</span></div>
+      <div class="stat"><span class="sub">${st.n}杯 ・ 💧${st.water}杯</span><span class="v">${st.g.toFixed(0)}<small style="font-size:14px">g</small></span></div>
+      ${st.n && st.water < st.n ? `<div class="sub" style="color:var(--blue)">💧 お酒と同じ数だけ水を飲むのがおすすめ（あと${st.n - st.water}杯）</div>` : ''}
+      <div class="bacbox"><div class="sub">推定 血中アルコール濃度</div>
+        <div class="v" style="color:${col}">${sim ? sim.bac.toFixed(2) : '—'}<small style="font-size:16px"> mg/mL</small></div>
+        <div style="color:${col};font-weight:700">${sim ? lab : (profileOK() ? 'まだ飲んでいません' : '設定で身長・体重を入れると表示')}</div>
+        ${sim && sim.zeroT ? `<div class="sub">ほぼ抜けるのは <b>${new Date(sim.zeroT).getDate() !== new Date().getDate() ? '翌' : ''}${hm(sim.zeroT)}</b> ごろ（推定）</div>` : ''}
+      </div>
+      ${ratio !== null ? `<div class="sub" style="margin-top:6px">あなたの二日酔いライン 約${th.g.toFixed(0)}g まで</div><div class="bar"><i style="width:${clamp(ratio * 100, 2, 100)}%"></i></div>
+        ${ratio >= 1 ? '<div style="color:var(--red);font-weight:700;margin-top:4px">⚠️ 二日酔いラインを超えました</div>' : ratio >= .75 ? '<div style="color:var(--orange);font-weight:700;margin-top:4px">そろそろラインです</div>' : ''}` : ''}
+      <div style="margin-top:10px">${DISCLAIMER}</div>
+    </div>
+    <div class="grid2" id="drinkGrid">${state.settings.presets.map(p => `<button class="drink" data-p="${p.id}"><span class="em">${esc(p.em)}</span>${esc(p.name)}<span class="d">${p.ml}ml・${p.abv}%</span></button>`).join('')}
+      <button class="drink" id="otherDrink"><span class="em">➕</span>その他<span class="d">量と度数を入力</span></button></div>
+    <div style="margin:10px 0"><button class="water" id="waterBtn">💧 水（チェイサー）1杯</button></div>
+    <div class="card"><div class="sub" style="margin-bottom:6px">食事</div>
+      <div class="grid3">${[['none','なし'],['light','軽く'],['full','しっかり']].map(([k, l]) => `<button data-food="${k}" class="${s.food === k ? 'sel' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="card"><div class="row"><button id="camBtn">📷 撮る</button><button id="libBtn">🖼 写真を選ぶ</button></div>
+      <div class="thumbs" id="thumbs" style="margin-top:10px"></div></div>
+    <div class="card"><b>今日の記録</b><div class="list" id="dlist"></div>
+      <button class="ghost" id="addTimed" style="width:100%;margin-top:8px">🕘 時刻を指定して追加（まとめて入力）</button></div>
+    <div class="card"><button class="ghost" id="editSes" style="width:100%">✏️ 場所・帰る時刻・睡眠などを編集</button></div>
+    <button class="big danger" id="endBtn" style="margin-bottom:20px">🏠 飲み終わり</button>`;
+  v.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    if (!guard()) return;
+    const p = state.settings.presets.find(x => x.id === b.dataset.p);
+    addDrink(s, {name: p.name, em: p.em, ml: p.ml, abv: p.abv}, Date.now());
+  });
+  $('#otherDrink').onclick = () => drinkSheet(s, Date.now());
+  $('#waterBtn').onclick = () => {
+    if (!guard()) return;
+    const t = Date.now(); s.waters.push(t); save(); renderNow();
+    toast('💧 水を記録しました', () => { s.waters = s.waters.filter(x => x !== t); save(); renderNow(); });
+  };
+  v.querySelectorAll('[data-food]').forEach(b => b.onclick = () => { s.food = b.dataset.food; save(); renderNow(); });
+  $('#camBtn').onclick = () => pickPhoto(s.id, true);
+  $('#libBtn').onclick = () => pickPhoto(s.id, false);
+  $('#addTimed').onclick = () => drinkSheet(s, null);
+  $('#editSes').onclick = () => sessionEditSheet(s);
+  if ($('#setRet')) $('#setRet').onclick = () => sessionEditSheet(s);
+  $('#endBtn').onclick = () => endSession(s);
+  renderDrinkList(s, $('#dlist'), renderNow);
+  renderThumbs(state.photos.filter(p => p.sid === s.id), $('#thumbs'));
+}
+function tipCard() {
+  const th = threshold();
+  let msg;
+  if (th.g) msg = `あなたの二日酔いの目安は <b>純アルコール約${th.g.toFixed(0)}g</b>（ビール中ジョッキ約${(th.g / BEER_G).toFixed(1)}杯分）です。`;
+  else if (th.need) msg = `飲み会のあと翌日の体調をあと<b>${th.need}回</b>記録すると、あなた専用の「二日酔いになる量」の目安が出ます。`;
+  else if (th.allgood) msg = `これまで二日酔いなし（最大${th.max.toFixed(0)}g）。この調子で！`;
+  else msg = `記録した飲み会はすべて二日酔いでした。${th.min.toFixed(0)}gより少なめを試してみましょう。`;
+  return `<div class="card" style="margin-top:14px"><div class="sub">📈 目安</div><div style="margin-top:4px;line-height:1.6">${msg}</div></div>`;
+}
+function addDrink(s, d, t) {
+  const item = Object.assign({id: uid(), t}, d); s.drinks.push(item); save(); render();
+  toast(`${d.em || '🍶'} ${d.name} を追加（${s.drinks.length}杯目）`, () => { s.drinks = s.drinks.filter(x => x.id !== item.id); save(); render(); });
+}
+function renderDrinkList(s, el, rerender) {
+  const items = [...s.drinks.map(d => ({k: 'd', t: d.t, d})), ...(s.waters || []).map(t => ({k: 'w', t}))].sort((a, b) => b.t - a.t);
+  if (!items.length) { el.innerHTML = '<p class="sub">まだ記録がありません</p>'; return; }
+  el.innerHTML = items.map((it, i) => it.k === 'd'
+    ? `<div class="it"><input type="time" class="timein" data-dt="${it.d.id}" value="${hm(it.t)}"><span class="grow">${esc(it.d.em || '🍶')} ${esc(it.d.name)}<br><span class="sub small">${it.d.ml}ml・${it.d.abv}%・${grams(it.d).toFixed(0)}g</span></span><button class="x" data-dd="${it.d.id}">×</button></div>`
+    : `<div class="it"><input type="time" class="timein" data-wt="${it.t}" value="${hm(it.t)}"><span class="grow">💧 水</span><button class="x" data-wd="${it.t}">×</button></div>`).join('');
+  el.querySelectorAll('[data-dt]').forEach(inp => inp.onchange = () => { const d = s.drinks.find(x => x.id === inp.dataset.dt); d.t = timeToTs(s.start, inp.value); save(); rerender(); });
+  el.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => { if (!confirm('この1杯を消しますか？')) return; s.drinks = s.drinks.filter(x => x.id !== b.dataset.dd); save(); rerender(); });
+  el.querySelectorAll('[data-wt]').forEach(inp => inp.onchange = () => { const i = s.waters.indexOf(+inp.dataset.wt); if (i >= 0) s.waters[i] = timeToTs(s.start, inp.value); save(); rerender(); });
+  el.querySelectorAll('[data-wd]').forEach(b => b.onclick = () => { const i = s.waters.indexOf(+b.dataset.wd); if (i >= 0) s.waters.splice(i, 1); save(); rerender(); });
+}
+
+/* ---- 飲み始めシート ---- */
+function sleepButtons(cur) { return `<div class="grid3">${[4,5,6,7,8].map(h => `<button data-sl="${h}" class="${cur === h ? 'sel' : ''}">${h === 4 ? '〜4' : h === 8 ? '8〜' : h}時間</button>`).join('')}<button data-sl="" class="${cur == null ? 'sel' : ''}">未入力</button></div>`; }
+function foodButtons(cur) { return `<div class="grid3">${[['none','なし'],['light','軽く'],['full','しっかり']].map(([k, l]) => `<button data-fd="${k}" class="${cur === k ? 'sel' : ''}">${l}</button>`).join('')}</div>`; }
+function bindPick(root, attr, cb) { root.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => { root.querySelectorAll(`[data-${attr}]`).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); cb(b.dataset[attr]); }); }
+function startSheet() {
+  const now = Date.now(); const def = new Date(now + 3 * 3600000); def.setMinutes(def.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const tmp = {ret: hm(def.getTime()), sleep: null, food: 'light'};
+  openSheet(`<h2>🍻 飲み始め</h2>
+    <label>帰る予定時刻（通知します）</label>
+    <div class="row"><input type="time" id="stRet" value="${tmp.ret}" style="font-size:22px"><button id="stNoRet" class="ghost">未定</button></div>
+    <div class="grid3" style="margin-top:8px"><button data-q="2">+2時間</button><button data-q="3">+3時間</button><button data-q="4">+4時間</button></div>
+    <label>前日の睡眠</label>${sleepButtons(tmp.sleep)}
+    <label>食事</label>${foodButtons(tmp.food)}
+    <label>場所・お店（任意）</label><input id="stPlace" placeholder="例：駅前の焼き鳥屋">
+    <button class="big pri" id="stGo" style="margin-top:16px">スタート</button>`);
+  const R = $('#sheetIn');
+  R.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { $('#stRet').value = hm(Date.now() + b.dataset.q * 3600000); });
+  $('#stNoRet').onclick = () => { $('#stRet').value = ''; };
+  bindPick(R, 'sl', v => tmp.sleep = v === '' ? null : +v);
+  bindPick(R, 'fd', v => tmp.food = v);
+  $('#stGo').onclick = async () => {
+    const s = {id: uid(), start: Date.now(), end: null, returnAt: $('#stRet').value ? timeToTs(Date.now(), $('#stRet').value) : null,
+      sleep: tmp.sleep, food: tmp.food, place: $('#stPlace').value.trim(), drinks: [], waters: [], notif: [], check: null};
+    state.sessions.push(s); save(); closeSheet(); go('now');
+    if (s.returnAt) scheduleReturn(s);
+  };
+}
+function pastSheet() {
+  const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(19, 0, 0, 0);
+  openSheet(`<h2>🕘 あとから記録</h2><p class="sub">過去の飲み会を作って、あとから1杯ずつ時刻つきで入れられます。</p>
+    <label>飲み始め</label><input type="datetime-local" id="psS" value="${dtLocal(y.getTime())}">
+    <label>飲み終わり</label><input type="datetime-local" id="psE" value="${dtLocal(y.getTime() + 3 * 3600000)}">
+    <button class="big pri" id="psGo" style="margin-top:16px">作成して入力へ</button>`);
+  $('#psGo').onclick = () => {
+    const st = new Date($('#psS').value).getTime(), en = new Date($('#psE').value).getTime();
+    if (!(st < en)) return alert('時刻を確認してください');
+    const s = {id: uid(), start: st, end: en, returnAt: null, sleep: null, food: 'light', place: '', drinks: [], waters: [], notif: [], check: null};
+    state.sessions.push(s); save(); closeSheet(); detailSheet(s);
+  };
+}
+function drinkSheet(s, fixedT) {
+  const ps = state.settings.presets;
+  openSheet(`<h2>${fixedT ? 'その他のお酒' : '時刻を指定して追加'}</h2>
+    ${fixedT ? '' : `<label>時刻</label><input type="time" id="dkT" value="${hm(s.end ? s.start + 3600000 : Date.now())}" style="font-size:20px">`}
+    <label>種類</label><select id="dkP">${ps.map(p => `<option value="${p.id}">${esc(p.em + ' ' + p.name)}（${p.ml}ml・${p.abv}%）</option>`).join('')}<option value="_">➕ その他（下に入力）</option></select>
+    <div class="row"><div><label>量 ml</label><input type="number" id="dkMl" inputmode="numeric" value="${ps[0].ml}"></div><div><label>度数 %</label><input type="number" id="dkAbv" inputmode="decimal" value="${ps[0].abv}"></div></div>
+    <label>名前</label><input id="dkN" value="${esc(ps[0].name)}">
+    ${fixedT ? '' : `<label>杯数（同じ時刻にまとめて）</label><input type="number" id="dkC" value="1" min="1" max="20" inputmode="numeric">`}
+    <button class="big pri" id="dkGo" style="margin-top:14px">追加</button>
+    ${fixedT ? '' : `<button class="water" id="dkW" style="margin-top:10px">💧 この時刻に水を1杯追加</button>`}`);
+  if (fixedT) $('#dkP').value = '_';
+  const sync = () => { const p = ps.find(x => x.id === $('#dkP').value); if (p) { $('#dkMl').value = p.ml; $('#dkAbv').value = p.abv; $('#dkN').value = p.name; } else { $('#dkN').value = 'その他'; } };
+  $('#dkP').onchange = sync;
+  if (fixedT) { $('#dkN').value = 'その他'; }
+  $('#dkGo').onclick = () => {
+    const ml = +$('#dkMl').value, abv = +$('#dkAbv').value; if (!(ml > 0) || !(abv >= 0)) return alert('量と度数を入れてください');
+    const p = ps.find(x => x.id === $('#dkP').value);
+    const t = fixedT || timeToTs(s.start, $('#dkT').value); const c = fixedT ? 1 : clamp(+$('#dkC').value || 1, 1, 20);
+    for (let i = 0; i < c; i++) s.drinks.push({id: uid(), t: t + i * 60000, name: $('#dkN').value || 'お酒', em: p ? p.em : '🍶', ml, abv});
+    save(); toast(`${c}杯 追加しました`);
+    if (fixedT) { closeSheet(); render(); } else render();
+  };
+  if ($('#dkW')) $('#dkW').onclick = () => { s.waters.push(timeToTs(s.start, $('#dkT').value)); save(); toast('💧 水を追加しました'); render(); };
+}
+function sessionEditSheet(s) {
+  const tmp = {sleep: s.sleep, food: s.food};
+  openSheet(`<h2>✏️ 飲み会の情報</h2>
+    <label>場所・お店</label><input id="seP" value="${esc(s.place)}">
+    <label>飲み始め</label><input type="datetime-local" id="seS" value="${dtLocal(s.start)}">
+    ${s.end ? `<label>飲み終わり</label><input type="datetime-local" id="seE" value="${dtLocal(s.end)}">` : `<label>帰る予定時刻</label><div class="row"><input type="time" id="seR" value="${s.returnAt ? hm(s.returnAt) : ''}"><button class="ghost" id="seNoR">未定</button></div>`}
+    <label>前日の睡眠</label>${sleepButtons(s.sleep)}
+    <label>食事</label>${foodButtons(s.food)}
+    <button class="big pri" id="seGo" style="margin-top:16px">保存</button>`, render);
+  const R = $('#sheetIn');
+  bindPick(R, 'sl', v => tmp.sleep = v === '' ? null : +v);
+  bindPick(R, 'fd', v => tmp.food = v);
+  if ($('#seNoR')) $('#seNoR').onclick = () => $('#seR').value = '';
+  $('#seGo').onclick = async () => {
+    s.place = $('#seP').value.trim(); s.sleep = tmp.sleep; s.food = tmp.food;
+    const ns = new Date($('#seS').value).getTime(); if (ns) s.start = ns;
+    if (s.end) { const ne = new Date($('#seE').value).getTime(); if (ne > s.start) s.end = ne; save(); closeSheet(); render(); return; }
+    const oldR = s.returnAt; s.returnAt = $('#seR').value ? timeToTs(Date.now(), $('#seR').value) : null;
+    save(); closeSheet(); render();
+    if (oldR !== s.returnAt) scheduleReturn(s);
+  };
+}
+async function endSession(s) {
+  if (!confirm('飲み終わりにしますか？')) return;
+  s.end = Date.now(); await ntfyCancel(s.notif); s.notif = [];
+  const ct = nextCheckTime(s.end);
+  if (s.drinks.length) { const id = await ntfy('昨日の飲み、体調と楽しさを記録しよう☀️', 'NomiMori：おはようございます', ct, ['sunny']); if (id) s.notif = [id]; }
+  save(); render();
+  const sim = simulate(s, s.end);
+  openSheet(`<h2>🏠 おつかれさまでした</h2>
+    <div class="card"><div class="stat"><span class="sub">飲んだ量</span><span class="v">${s.drinks.length}杯 / ${sStats(s).g.toFixed(0)}g</span></div>
+    <div class="stat"><span class="sub">水</span><span class="v">${s.waters.length}杯</span></div>
+    ${sim && sim.zeroT ? `<div class="stat"><span class="sub">お酒がほぼ抜けるのは（推定）</span><span class="v">${hm(sim.zeroT)}</span></div>` : ''}</div>
+    <p>寝る前にもう1杯お水を飲むのがおすすめです💧</p>${DISCLAIMER}
+    <p class="sub">${s.drinks.length ? `明日 ${hm(ct)} ごろ「体調チェック」の通知が届きます。` : ''}</p>`);
+}
+
+/* ---- 翌日チェック ---- */
+const HANG = [['😀', 'なし'], ['🙂', '軽い'], ['😣', 'つらい'], ['🤮', 'ひどい']];
+function checkSheet(s) {
+  const c = Object.assign({hang: null, fun: null, note: ''}, s.check || {});
+  openSheet(`<h2>☀️ 翌日チェック</h2><p class="sub">${ymd(s.start)} ${esc(s.place)}・${s.drinks.length}杯・${sStats(s).g.toFixed(0)}g</p>
+    <label>二日酔いは？</label><div class="grid2">${HANG.map(([e, l], i) => `<button class="face ${c.hang === i ? 'sel' : ''}" data-hg="${i}">${e}<small>${l}</small></button>`).join('')}</div>
+    <label>楽しさは？</label><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[1,2,3,4,5].map(i => `<button class="face ${c.fun === i ? 'sel' : ''}" data-fn="${i}" style="font-size:22px">${'⭐'.repeat(1)}<small>${i}</small></button>`).join('')}</div>
+    <label>メモ（任意）</label><textarea id="ckN">${esc(c.note)}</textarea>
+    <button class="big pri" id="ckSave" style="margin-top:14px">保存</button>`, render);
+  const R = $('#sheetIn');
+  bindPick(R, 'hg', v => c.hang = +v); bindPick(R, 'fn', v => c.fun = +v);
+  $('#ckSave').onclick = () => {
+    if (c.hang == null || c.fun == null) return alert('二日酔いと楽しさを選んでください');
+    c.note = $('#ckN').value; c.at = Date.now(); s.check = c; save(); closeSheet(); render(); toast('記録しました。ありがとう！');
+  };
+}
+
+/* ================= 記録タブ ================= */
+function renderLog() {
+  const list = [...state.sessions].sort((a, b) => b.start - a.start);
+  $('#view').innerHTML = `<h2>📒 飲みの記録</h2>
+    <button class="ghost" id="pastBtn2" style="width:100%;margin-bottom:12px">🕘 あとから記録する</button>
+    ${list.length ? list.map(s => { const st = sStats(s); const ph = state.photos.filter(p => p.sid === s.id).length;
+      return `<div class="card" data-sid="${s.id}" style="cursor:pointer">
+        <div class="row"><b style="flex:3">${ymd(s.start)} ${s.end ? '' : '<span class="pill" style="background:var(--acc);color:#000">飲み中</span>'}</b><span style="text-align:right;font-size:24px">${s.check ? HANG[s.check.hang][0] : (s.end && s.drinks.length ? '❔' : '')}</span></div>
+        <div class="sub">${esc(s.place) || '　'}</div>
+        <div style="margin-top:6px"><span class="pill">🍶 ${st.n}杯</span><span class="pill">${st.g.toFixed(0)}g</span><span class="pill">💧${st.water}</span>${s.check ? `<span class="pill">楽しさ ${'★'.repeat(s.check.fun)}</span>` : ''}${ph ? `<span class="pill">📷${ph}</span>` : ''}</div></div>`; }).join('')
+      : '<p class="sub">まだ記録がありません。</p>'}`;
+  $('#pastBtn2').onclick = pastSheet;
+  document.querySelectorAll('[data-sid]').forEach(c => c.onclick = () => { const s = sessionById(c.dataset.sid); if (!s.end) go('now'); else detailSheet(s); });
+}
+function detailSheet(s) {
+  const st = sStats(s);
+  openSheet(`<h2>${ymd(s.start)}</h2><p class="sub">${esc(s.place)} ${hm(s.start)}〜${s.end ? hm(s.end) : ''}</p>
+    <div class="card">
+      <div class="stat"><span class="sub">お酒</span><span class="v">${st.n}杯 / ${st.g.toFixed(0)}g</span></div>
+      <div class="stat"><span class="sub">水</span><span class="v">${st.water}杯</span></div>
+      <div class="stat"><span class="sub">推定ピーク</span><span class="v">${st.peak != null ? st.peak.toFixed(2) + ' mg/mL' : '—'}</span></div>
+      <div class="stat"><span class="sub">食事・睡眠</span><span>${({none:'食事なし', light:'軽く食べた', full:'しっかり食べた'})[s.food] || ''}・${s.sleep != null ? s.sleep + '時間' : '睡眠未入力'}</span></div>
+      <div class="stat"><span class="sub">翌日</span><span>${s.check ? HANG[s.check.hang].join(' ') + '・楽しさ' + '★'.repeat(s.check.fun) : '未記録'}</span></div>
+      ${s.check && s.check.note ? `<p class="sub">${esc(s.check.note)}</p>` : ''}
+      <button class="pri" id="dsCk" style="width:100%;margin-top:8px">☀️ 翌日チェックを${s.check ? '直す' : 'つける'}</button>
+    </div>
+    <div class="card"><b>1杯ずつ</b><div class="list" id="dsList"></div>
+      <button class="ghost" id="dsAdd" style="width:100%;margin-top:8px">➕ 時刻を指定して追加</button></div>
+    <div class="card"><b>写真</b><div class="row" style="margin:8px 0"><button id="dsCam">📷 撮る</button><button id="dsLib">🖼 選ぶ</button></div><div class="thumbs" id="dsTh"></div></div>
+    <div class="row"><button class="ghost" id="dsEdit">✏️ 情報を編集</button><button class="danger" id="dsDel">🗑 削除</button></div>`, render);
+  const re = () => detailSheet(s);
+  renderDrinkList(s, $('#dsList'), re);
+  renderThumbs(state.photos.filter(p => p.sid === s.id), $('#dsTh'));
+  $('#dsCk').onclick = () => checkSheet(s);
+  $('#dsAdd').onclick = () => { drinkSheet(s, null); const back = document.createElement('button'); back.className = 'ghost'; back.style.cssText = 'width:100%;margin-top:10px'; back.textContent = '← 入力を終えて戻る'; back.onclick = re; $('#sheetIn').appendChild(back); };
+  $('#dsCam').onclick = () => pickPhoto(s.id, true, re);
+  $('#dsLib').onclick = () => pickPhoto(s.id, false, re);
+  $('#dsEdit').onclick = () => sessionEditSheet(s);
+  $('#dsDel').onclick = async () => {
+    if (!confirm('この飲み会の記録と写真を削除しますか？')) return;
+    for (const p of state.photos.filter(p => p.sid === s.id)) { await phDel(p.id); await phDel(p.id + '_t'); }
+    state.photos = state.photos.filter(p => p.sid !== s.id); state.sessions = state.sessions.filter(x => x !== s);
+    await ntfyCancel(s.notif); save(); closeSheet(); render();
+  };
+}
+
+/* ================= 写真（グルメログ） ================= */
+const urlCache = new Map();
+function revokeAll() { for (const u of urlCache.values()) URL.revokeObjectURL(u); urlCache.clear(); }
+async function photoURL(key) {
+  if (urlCache.has(key)) return urlCache.get(key);
+  const enc = await phGet(key); if (!enc) return '';
+  const u = URL.createObjectURL(new Blob([await decBytes(enc)], {type: 'image/jpeg'})); urlCache.set(key, u); return u;
+}
+async function resize(file, max) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = src; await img.decode();
+    const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    return {bytes: new Uint8Array(await blob.arrayBuffer()), w, h};
+  } finally { URL.revokeObjectURL(src); }
+}
+let pickCtx = null;
+function pickPhoto(sid, cam, after) { pickCtx = {sid, after}; const el = cam ? $('#fileCam') : $('#fileLib'); el.value = ''; el.click(); }
+async function onFiles(files) {
+  if (!files.length || !pickCtx) return;
+  const {sid, after} = pickCtx; toast('写真を縮小・暗号化中…');
+  for (const f of files) {
+    try {
+      const big = await resize(f, state.settings.photoSize), th = await resize(f, 320);
+      const id = uid();
+      await phSet(id, await encBytes(big.bytes)); await phSet(id + '_t', await encBytes(th.bytes));
+      state.photos.push({id, sid, t: f.lastModified && !sid ? f.lastModified : Date.now(), caption: '', w: big.w, h: big.h, kb: Math.round(big.bytes.length / 1024)});
+    } catch (e) { alert('読み込めない画像がありました'); }
+  }
+  await saveNow(); toast(`📷 ${files.length}枚 保存しました`);
+  after ? after() : render();
+}
+$('#fileCam').onchange = e => onFiles([...e.target.files]);
+$('#fileLib').onchange = e => onFiles([...e.target.files]);
+async function renderThumbs(list, el) {
+  list = [...list].sort((a, b) => b.t - a.t);
+  el.innerHTML = list.map(p => `<div class="ph" data-ph="${p.id}">${p.caption ? `<small>${esc(p.caption)}</small>` : ''}</div>`).join('');
+  el.querySelectorAll('[data-ph]').forEach(async d => { d.onclick = () => viewPhoto(d.dataset.ph); const u = await photoURL(d.dataset.ph + '_t'); d.style.backgroundImage = `url(${u})`; });
+}
+async function viewPhoto(id) {
+  const p = state.photos.find(x => x.id === id); if (!p) return;
+  const s = p.sid ? sessionById(p.sid) : null;
+  $('#viewerImg').src = await photoURL(id);
+  $('#viewerBt').innerHTML = `<div class="sub" style="margin-bottom:6px">${ymd(p.t)} ${hm(p.t)} ${s ? '・' + esc(s.place) : ''}・${p.w}×${p.h}（${p.kb}KB）</div>
+    <input id="vwCap" value="${esc(p.caption)}" placeholder="ひとこと（料理名・感想など）">
+    <div class="row" style="margin-top:8px"><button id="vwClose" class="pri">閉じる</button><button id="vwDel" class="danger">削除</button></div>`;
+  $('#viewer').classList.add('on');
+  const close = () => { p.caption = $('#vwCap').value.trim(); save(); $('#viewer').classList.remove('on'); $('#viewerImg').src = ''; if ($('#sheet').classList.contains('on') && s && s.end) detailSheet(s); else render(); };
+  $('#vwClose').onclick = close;
+  $('#vwDel').onclick = async () => {
+    if (!confirm('この写真を削除しますか？')) return;
+    await phDel(id); await phDel(id + '_t'); state.photos = state.photos.filter(x => x.id !== id); save();
+    $('#viewer').classList.remove('on'); if ($('#sheet').classList.contains('on') && s && s.end) detailSheet(s); else render();
+  };
+}
+function renderFood() {
+  const list = [...state.photos].sort((a, b) => b.t - a.t);
+  $('#view').innerHTML = `<h2>📷 グルメログ</h2>
+    <div class="row" style="margin-bottom:12px"><button class="pri" id="fCam">📷 撮る</button><button id="fLib">🖼 写真を選ぶ</button></div>
+    <p class="sub small">飲み中に撮った写真はその飲み会にひもづきます。ここから追加した写真は単独で保存されます。保存サイズ：長辺${state.settings.photoSize}px（設定で変更）</p>
+    <input id="fQ" placeholder="🔍 ひとこと・お店で検索" style="margin-bottom:10px">
+    <div class="thumbs" id="fTh"></div>${list.length ? '' : '<p class="sub">まだ写真がありません。</p>'}`;
+  const a = activeSession();
+  $('#fCam').onclick = () => pickPhoto(a ? a.id : null, true);
+  $('#fLib').onclick = () => pickPhoto(a ? a.id : null, false);
+  const draw = () => {
+    const q = $('#fQ').value.trim();
+    renderThumbs(list.filter(p => { if (!q) return true; const s = p.sid ? sessionById(p.sid) : null; return (p.caption + ' ' + (s ? s.place : '')).includes(q); }), $('#fTh'));
+  };
+  $('#fQ').oninput = draw; draw();
+}
+
+/* ================= 分析タブ ================= */
+function renderStats() {
+  const done = state.sessions.filter(s => s.end && s.drinks.length).sort((a, b) => a.start - b.start);
+  const ck = done.filter(s => s.check);
+  const th = threshold();
+  const rate = arr => arr.length ? Math.round(arr.filter(s => s.check.hang >= 2).length / arr.length * 100) + '%' : '—';
+  const avgFun = arr => arr.length ? (arr.reduce((a, s) => a + s.check.fun, 0) / arr.length).toFixed(1) : '—';
+  const row = (name, arr) => `<tr><td>${name}</td><td>${arr.length}回</td><td>${rate(arr)}</td><td>${avgFun(arr)}</td></tr>`;
+  const waterOK = s => (s.waters || []).length >= s.drinks.length;
+  // 楽しさが一番高かった量の帯
+  const bands = [[0, 20], [20, 40], [40, 60], [60, 80], [80, 9999]];
+  const bandRows = bands.map(([a, b]) => { const arr = ck.filter(s => { const g = sStats(s).g; return g >= a && g < b; }); return {a, b, arr}; });
+  const bestFun = bandRows.filter(x => x.arr.length).sort((x, y) => avgFun(y.arr) - avgFun(x.arr))[0];
+  const last = done.slice(-12), maxG = Math.max(40, ...last.map(s => sStats(s).g));
+  $('#view').innerHTML = `<h2>📈 分析</h2>
+    <div class="card"><b>二日酔いになる量の目安</b>
+      <div style="margin-top:8px;line-height:1.7">${th.g ? `純アルコール <b style="font-size:26px;color:var(--acc)">約${th.g.toFixed(0)}g</b> を超えると「つらい」以上になりやすい<br><span class="sub">ビール中ジョッキ約${(th.g / BEER_G).toFixed(1)}杯 ／ 日本酒約${(th.g / 21.6).toFixed(1)}合 ／ ハイボール約${(th.g / 19.6).toFixed(1)}杯（記録${th.n}回、外れ${th.err}回）</span>`
+        : th.need ? `翌日チェックがあと<b>${th.need}回</b>たまると表示されます。` : th.allgood ? `記録${th.n}回すべて二日酔いなし（最大${th.max.toFixed(0)}g）。もう少しデータが増えると目安が出ます。` : `記録${th.n}回すべて二日酔い。${th.min.toFixed(0)}g未満の日を作ってみましょう。`}</div>
+      <p class="sub small">※ 純アルコール20gが「お酒1単位」（ビール中瓶1本・日本酒1合ほど）。</p></div>
+    ${bestFun ? `<div class="card"><b>一番楽しかった量</b><div style="margin-top:6px">${bestFun.b > 999 ? bestFun.a + 'g以上' : bestFun.a + '〜' + bestFun.b + 'g'} のとき 楽しさ平均 <b>${avgFun(bestFun.arr)}</b>（${bestFun.arr.length}回）</div>
+      ${th.g ? `<p class="sub">${bestFun.b <= th.g ? '🎯 楽しさのピークは二日酔いラインより手前。ここで止めるのが一番おトクです。' : '楽しさのピークが二日酔いラインの先にあります。水と食事でラインを上げる工夫を。'}</p>` : ''}</div>` : ''}
+    <div class="card"><b>最近の飲み会（純アルコールg）</b>
+      <div class="chart">${last.map(s => { const g = sStats(s).g; const c = s.check ? ['var(--green)', 'var(--acc)', 'var(--orange)', 'var(--red)'][s.check.hang] : 'var(--line)'; return `<div style="height:${g / maxG * 100}%;background:${c}"><span>${g.toFixed(0)}</span></div>`; }).join('')}</div>
+      <div class="sub small" style="margin-top:6px">色：🟩なし 🟨軽い 🟧つらい 🟥ひどい ⬜未記録${th.g ? `　／ 目安 ${th.g.toFixed(0)}g` : ''}</div></div>
+    <div class="card"><b>条件別（翌日チェックありの${ck.length}回）</b>
+      <table><tr><th>条件</th><th>回数</th><th>二日酔い率</th><th>楽しさ</th></tr>
+      ${row('水をお酒と同数以上', ck.filter(waterOK))}${row('水が少なめ', ck.filter(s => !waterOK(s)))}
+      ${row('食事しっかり', ck.filter(s => s.food === 'full'))}${row('食事軽く', ck.filter(s => s.food === 'light'))}${row('食事なし', ck.filter(s => s.food === 'none'))}
+      ${row('前日睡眠6時間以上', ck.filter(s => s.sleep != null && s.sleep >= 6))}${row('前日睡眠5時間以下', ck.filter(s => s.sleep != null && s.sleep <= 5))}
+      ${row('帰る時刻を守れた', ck.filter(s => s.returnAt && s.end <= s.returnAt + 10 * 60000))}${row('帰る時刻を過ぎた', ck.filter(s => s.returnAt && s.end > s.returnAt + 10 * 60000))}
+      </table><p class="sub small">二日酔い率は「つらい」「ひどい」の割合。</p></div>
+    <div class="card"><b>合計</b><div class="stat"><span class="sub">飲み会</span><span>${done.length}回</span></div>
+      <div class="stat"><span class="sub">1回あたり平均</span><span>${done.length ? (done.reduce((a, s) => a + sStats(s).g, 0) / done.length).toFixed(0) : 0}g</span></div>
+      <div class="stat"><span class="sub">写真</span><span>${state.photos.length}枚</span></div></div>`;
+}
+
+/* ================= 設定タブ ================= */
+function renderSet() {
+  const S = state.settings;
+  $('#view').innerHTML = `<h2>⚙️ 設定</h2>
+    <div class="card"><b>体格（推定に使います）</b>
+      <label>性別（体内の水分量の計算に使用）</label><div class="grid2"><button data-sx="m" class="${S.sex === 'm' ? 'sel' : ''}">男性</button><button data-sx="f" class="${S.sex === 'f' ? 'sel' : ''}">女性</button></div>
+      <div class="grid3"><div><label>年齢</label><input type="number" id="sAge" inputmode="numeric" value="${S.age}"></div><div><label>身長 cm</label><input type="number" id="sH" inputmode="decimal" value="${S.height}"></div><div><label>体重 kg</label><input type="number" id="sW" inputmode="decimal" value="${S.weight}"></div></div></div>
+    <div class="card"><b>通知（ntfy）</b>
+      <p class="sub small">iPhoneに「ntfy」アプリを入れて、下のトピック名を購読（Subscribe）してください。帰る15分前・帰る時刻・翌朝10時ごろに届きます。トピック名を知っている人は通知を読めるので、推測されにくい名前のままがおすすめです。</p>
+      <label>トピック名</label><div class="row"><input id="sTopic" value="${esc(S.ntfyTopic)}" style="flex:3"><button id="sCopy">コピー</button></div>
+      <button id="sTest" style="width:100%;margin-top:8px">🔔 テスト通知を送る</button></div>
+    <div class="card"><b>写真</b><label>保存サイズ（長辺）</label>
+      <div class="grid3">${[1280, 960, 640].map(n => `<button data-ps="${n}" class="${S.photoSize === n ? 'sel' : ''}">${n}px</button>`).join('')}</div></div>
+    <div class="card"><b>ロック</b><label>アプリを離れてから自動でロックするまで</label>
+      <select id="sLock">${[5, 15, 30, 60, 180].map(n => `<option value="${n}" ${S.autoLockMin === n ? 'selected' : ''}>${n < 60 ? n + '分' : n / 60 + '時間'}</option>`).join('')}</select>
+      <button class="ghost" id="sPw" style="width:100%;margin-top:10px">🔑 パスワードを変更</button></div>
+    <div class="card"><b>お酒ボタン</b><p class="sub small">名前・量・度数を自由に変更できます。</p><div id="sPre"></div>
+      <div class="row" style="margin-top:8px"><button id="sPreAdd">➕ 追加</button><button class="ghost" id="sPreReset">初期に戻す</button></div></div>
+    <div class="card"><b>バックアップ</b><p class="sub small">記録はこのiPhoneの中だけにあります。機種変更やSafariのデータ消去に備えて、ときどき書き出して「ファイル」アプリ等に保存してください（暗号化されたまま書き出されます。読み込みには同じパスワードが必要）。</p>
+      <div class="row"><button id="sExp">⬇️ 書き出す</button><button id="sImp">⬆️ 読み込む</button></div></div>
+    <div class="card"><button class="danger" id="sWipe" style="width:100%">⚠️ すべてのデータを消去</button></div>
+    <p class="sub small" style="text-align:center">NomiMori v${VERSION}<br>血中アルコールはWatson式＋Widmark法による推定（分解速度0.15mg/mL/時）。医療・運転の判断には使えません。</p>`;
+  const V = $('#view');
+  bindPick(V, 'sx', v => { S.sex = v; save(); });
+  [['#sAge', 'age'], ['#sH', 'height'], ['#sW', 'weight']].forEach(([q, k]) => $(q).onchange = () => { S[k] = $(q).value; save(); });
+  $('#sTopic').onchange = () => { S.ntfyTopic = $('#sTopic').value.trim().replace(/[^\w-]/g, ''); $('#sTopic').value = S.ntfyTopic; save(); };
+  $('#sCopy').onclick = () => { navigator.clipboard.writeText(S.ntfyTopic).then(() => toast('コピーしました')); };
+  $('#sTest').onclick = async () => { const id = await ntfy('NomiMoriからのテスト通知です🍶', 'NomiMori'); if (id) toast('送信しました。ntfyアプリを確認してください'); };
+  bindPick(V, 'ps', v => { S.photoSize = +v; save(); });
+  $('#sLock').onchange = () => { S.autoLockMin = +$('#sLock').value; save(); };
+  $('#sPw').onclick = changePw;
+  const drawPre = () => {
+    $('#sPre').innerHTML = S.presets.map((p, i) => `<div class="row" style="margin-top:6px"><input value="${esc(p.em)}" data-pe="${i}" style="flex:.6;text-align:center"><input value="${esc(p.name)}" data-pn="${i}" style="flex:3"><input type="number" value="${p.ml}" data-pm="${i}" style="flex:1.2" inputmode="numeric"><input type="number" value="${p.abv}" data-pa="${i}" style="flex:1" inputmode="decimal"><button class="x" data-px="${i}">×</button></div>`).join('')
+      + '<div class="sub small" style="margin-top:4px">絵文字 ／ 名前 ／ ml ／ %</div>';
+    const bind = (a, k, num) => $('#sPre').querySelectorAll(`[data-${a}]`).forEach(inp => inp.onchange = () => { S.presets[+inp.dataset[a]][k] = num ? +inp.value : inp.value; save(); });
+    bind('pe', 'em'); bind('pn', 'name'); bind('pm', 'ml', 1); bind('pa', 'abv', 1);
+    $('#sPre').querySelectorAll('[data-px]').forEach(b => b.onclick = () => { S.presets.splice(+b.dataset.px, 1); save(); drawPre(); });
+  };
+  drawPre();
+  $('#sPreAdd').onclick = () => { S.presets.push({id: uid(), em: '🍶', name: '新しいお酒', ml: 300, abv: 5}); save(); drawPre(); };
+  $('#sPreReset').onclick = () => { if (confirm('お酒ボタンを初期状態に戻しますか？')) { S.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS)); save(); drawPre(); } };
+  $('#sExp').onclick = exportData;
+  $('#sImp').onclick = () => { $('#fileImport').value = ''; $('#fileImport').click(); };
+  $('#sWipe').onclick = async () => {
+    if (!confirm('本当にすべての記録・写真・パスワードを消去しますか？')) return;
+    if (prompt('確認のため「けす」と入力してください') !== 'けす') return;
+    await idb('kv', 'readwrite', s => s.clear()); await idb('photos', 'readwrite', s => s.clear()); revokeAll(); showLock();
+  };
+}
+async function changePw() {
+  const a = prompt('新しいパスワード（4文字以上）'); if (!a) return; if (a.length < 4) return alert('4文字以上にしてください');
+  if (prompt('もう一度入力') !== a) return alert('一致しません');
+  toast('暗号化しなおしています…');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 300000, nk = await deriveKey(a, salt, iter);
+  const keys = await phKeys();
+  for (const k of keys) { const p = await decBytes(await phGet(k)); await phSet(k, await encBytes(p, nk)); }
+  KEY = nk;
+  await kvSet('meta', {salt: b64(salt), iter, check: await encBytes(enc8.encode('nomimori'))});
+  await saveNow(); toast('パスワードを変更しました');
+}
+async function exportData() {
+  await saveNow(); toast('書き出し中…');
+  const meta = await kvGet('meta'), main = await kvGet('main'), photos = {};
+  for (const k of await phKeys()) photos[k] = b64(new Uint8Array(await phGet(k)));
+  const json = JSON.stringify({app: 'NomiMori', v: 1, at: Date.now(), meta: {salt: meta.salt, iter: meta.iter, check: b64(new Uint8Array(meta.check))}, main: b64(new Uint8Array(main)), photos});
+  const d = new Date(); const name = `NomiMori-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  const file = new File([json], name, {type: 'application/json'});
+  if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('#fileImport').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); if (j.app !== 'NomiMori') throw 0;
+    const pw = prompt('バックアップを作ったときのパスワード'); if (!pw) return;
+    const k = await deriveKey(pw, unb64(j.meta.salt), j.meta.iter);
+    try { await decBytes(unb64(j.meta.check), k); } catch (er) { return alert('パスワードが違います'); }
+    if (!confirm('今のデータをバックアップの内容で置き換えます。よろしいですか？')) return;
+    await idb('photos', 'readwrite', s => s.clear());
+    for (const [key, val] of Object.entries(j.photos)) await phSet(key, unb64(val));
+    await kvSet('meta', {salt: j.meta.salt, iter: j.meta.iter, check: unb64(j.meta.check)});
+    await kvSet('main', unb64(j.main));
+    KEY = k; state = JSON.parse(dec8.decode(await decBytes(unb64(j.main)))); migrate(); revokeAll();
+    toast('読み込みました（パスワードはバックアップ時のものになります）'); go('log');
+  } catch (er) { alert('バックアップファイルを読み込めませんでした'); }
+};
+
+/* ================= 定期更新 ================= */
+setInterval(() => {
+  if (!state || TAB !== 'now' || $('#sheet').classList.contains('on') || $('#viewer').classList.contains('on')) return;
+  const s = activeSession(); if (!s) return;
+  if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  renderNow();
+}, 30000);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+showLock();
+</script>
+</body>
+</html>
