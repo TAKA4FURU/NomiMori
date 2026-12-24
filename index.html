@@ -75,7 +75,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 </head>
 <body>
 <div id="lock"></div>
-<header><div><b>🍶 NomiMori</b><span class="ver" id="ver"></span></div><button class="ghost small" id="lockBtn">🔒 ロック</button></header>
+<header><div><b>🍶 NomiMori</b><span class="ver" id="ver"></span></div></header>
 <main class="wrap" id="view"></main>
 <nav id="nav">
   <button data-tab="now"><span>🍻</span>今夜</button>
@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 <input type="file" id="fileImport" accept=".json,application/json" hidden>
 <script>
 'use strict';
-const VERSION = '0.1';
+const VERSION = '0.2';
 document.getElementById('ver').textContent = 'v' + VERSION;
 
 /* ================= 共通 ================= */
@@ -167,7 +167,7 @@ let state = null; // {settings, sessions, photos}
 function blankState() {
   return {
     settings: { sex:'m', age:'', height:'', weight:'', ntfyTopic:'nomimori-' + Math.random().toString(36).slice(2, 10),
-      photoSize:1280, autoLockMin:30, presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)) },
+      photoSize:1280, presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)) },
     sessions: [], photos: []
   };
 }
@@ -181,44 +181,58 @@ async function saveNow() {
 const activeSession = () => state.sessions.find(s => !s.end);
 const sessionById = id => state.sessions.find(s => s.id === id);
 
-/* ================= ロック画面 ================= */
-async function showLock() {
-  KEY = null; state = null;
-  const meta = await kvGet('meta');
-  const L = $('#lock'); L.style.display = 'flex';
-  if (!meta) {
-    L.innerHTML = `<h1>🍶 NomiMori</h1><p class="sub">二日酔いを防ぐ、飲みの記録帳。<br>はじめにパスワードを決めてください。記録はこのiPhoneの中に暗号化して保存されます。</p>
-      <label>パスワード（4文字以上）</label><input type="password" id="pw1" autocomplete="new-password">
-      <label>もう一度</label><input type="password" id="pw2" autocomplete="new-password">
-      <p class="warn">パスワードを忘れると記録は二度と開けません（誰にも復元できません）。</p>
-      <button class="big pri" id="pwGo" style="margin-top:12px">はじめる</button>`;
-    $('#pwGo').onclick = async () => {
-      const a = $('#pw1').value, b = $('#pw2').value;
-      if (a.length < 4) return alert('4文字以上にしてください');
-      if (a !== b) return alert('2回の入力が違います');
-      const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 300000;
-      KEY = await deriveKey(a, salt, iter);
-      await kvSet('meta', {salt: b64(salt), iter, check: await encBytes(enc8.encode('nomimori'))});
-      state = blankState(); await saveNow(); unlocked();
-    };
-  } else {
-    L.innerHTML = `<h1>🍶 NomiMori</h1><p class="sub">パスワードを入力してください</p>
-      <input type="password" id="pw1" autocomplete="current-password" style="font-size:22px;padding:14px">
-      <button class="big pri" id="pwGo" style="margin-top:14px">開く</button><p class="sub" id="pwMsg"></p>`;
-    const go = async () => {
-      $('#pwMsg').textContent = '確認中…';
-      try {
-        const k = await deriveKey($('#pw1').value, unb64(meta.salt), meta.iter);
-        await decBytes(meta.check, k); KEY = k;
-        const m = await kvGet('main');
-        state = m ? JSON.parse(dec8.decode(await decBytes(m))) : blankState();
-        migrate(); unlocked();
-      } catch (e) { $('#pwMsg').textContent = 'パスワードが違います'; }
-    };
-    $('#pwGo').onclick = go; $('#pw1').onkeydown = e => { if (e.key === 'Enter') go(); };
-    setTimeout(() => $('#pw1').focus(), 100);
+/* ================= 起動（パスワードなし） ================= */
+// 鍵は端末内で自動生成し、取り出せない形で保存する
+const newKey = () => crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+async function boot() {
+  try {
+    KEY = await kvGet('devkey');
+    if (!KEY && await kvGet('meta')) return showMigrate();
+    if (!KEY) { KEY = await newKey(); await kvSet('devkey', KEY); }
+    const m = await kvGet('main');
+    state = m ? JSON.parse(dec8.decode(await decBytes(m))) : blankState();
+    migrate(); if (!m) await saveNow();
+    unlocked();
+  } catch (e) {
+    const L = $('#lock'); L.style.display = 'flex';
+    L.innerHTML = `<h1>🍶 NomiMori</h1><p class="warn">データを開けませんでした（${esc(e.name + ' ' + e.message)}）。アプリを開き直してください。</p>`;
   }
 }
+// v0.1（パスワードあり）からの引き継ぎ。1回だけ
+async function showMigrate() {
+  const meta = await kvGet('meta');
+  const L = $('#lock'); L.style.display = 'flex';
+  L.innerHTML = `<h1>🍶 NomiMori</h1><p class="sub">パスワードは廃止しました。今の記録を引き継ぐため、<b>これが最後の1回</b>だけ入力してください。</p>
+    <input type="password" id="pw1" autocomplete="current-password" style="font-size:22px;padding:14px">
+    <button class="big pri" id="pwGo" style="margin-top:14px">引き継いで開く</button><p class="sub" id="pwMsg"></p>
+    <button class="ghost" id="pwReset" style="margin-top:20px">忘れたので、記録を消して始める</button>`;
+  $('#pwGo').onclick = async () => {
+    $('#pwMsg').textContent = '引き継ぎ中…';
+    let old;
+    try { old = await deriveKey($('#pw1').value, unb64(meta.salt), meta.iter); await decBytes(meta.check, old); }
+    catch (e) { $('#pwMsg').textContent = 'パスワードが違います'; return; }
+    try {
+      const nk = await newKey(), out = [];
+      for (const k of await phKeys()) out.push(['photos', k, await encBytes(await decBytes(await phGet(k), old), nk)]);
+      const m = await kvGet('main');
+      if (m) out.push(['kv', 'main', await encBytes(await decBytes(m, old), nk)]);
+      // 途中で止まっても壊れないよう、まとめて1回で書き換える
+      const d = await db();
+      await new Promise((res, rej) => {
+        const tx = d.transaction(['kv', 'photos'], 'readwrite');
+        for (const [st, k, v] of out) tx.objectStore(st).put(v, k);
+        tx.objectStore('kv').put(nk, 'devkey'); tx.objectStore('kv').delete('meta');
+        tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error);
+      });
+      boot();
+    } catch (e) { $('#pwMsg').textContent = '引き継ぎに失敗しました：' + e.name; }
+  };
+  $('#pwReset').onclick = async () => {
+    if (!confirm('記録と写真をすべて消して始めます。よろしいですか？')) return;
+    await clearAll(); boot();
+  };
+}
+async function clearAll() { await idb('kv', 'readwrite', s => s.clear()); await idb('photos', 'readwrite', s => s.clear()); }
 function migrate() {
   const d = blankState();
   state.settings = Object.assign(d.settings, state.settings || {});
@@ -229,12 +243,8 @@ function unlocked() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   go(activeSession() ? 'now' : (TAB || 'now'));
 }
-$('#lockBtn').onclick = async () => { await saveNow(); revokeAll(); showLock(); };
-let hiddenAt = 0;
-document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) { hiddenAt = Date.now(); saveNow(); }
-  else if (KEY && state && hiddenAt && Date.now() - hiddenAt > state.settings.autoLockMin * 60000) { revokeAll(); showLock(); }
-  else if (KEY) render();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveNow(); else if (KEY && state) render();
 });
 
 /* ================= UI基盤 ================= */
@@ -328,14 +338,17 @@ function threshold() {
 
 /* ================= 通知 (ntfy) ================= */
 async function ntfy(message, title, atTs, tags) {
-  const topic = state.settings.ntfyTopic; if (!topic) return null;
-  const body = {topic, title, message, tags: tags || [], priority: 4};
-  if (atTs) { if (atTs < Date.now() + 20000) return null; body.delay = String(Math.floor(atTs / 1000)); }
+  const topic = state.settings.ntfyTopic; if (!topic) { toast('トピック名が空です'); return null; }
+  if (atTs && atTs < Date.now() + 20000) return null;
+  const q = new URLSearchParams({message, title, priority: '4'});
+  if (tags && tags.length) q.set('tags', tags.join(','));
+  if (atTs) q.set('delay', String(Math.floor(atTs / 1000)));
   try {
-    const r = await fetch('https://ntfy.sh/', {method: 'POST', body: JSON.stringify(body)});
-    if (!r.ok) throw new Error(r.status);
-    const j = await r.json(); return j.id || null;
-  } catch (e) { toast('通知の予約に失敗（電波を確認）'); return null; }
+    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}/publish?${q}`, {cache: 'no-store'});
+    const text = await r.text();
+    if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 120)}`);
+    try { return JSON.parse(text).id || null; } catch (e) { return null; }
+  } catch (e) { alert('通知の送信に失敗しました\n' + e.name + ': ' + e.message); return null; }
 }
 async function ntfyCancel(ids) {
   for (const id of ids || []) { try { await fetch(`https://ntfy.sh/${encodeURIComponent(state.settings.ntfyTopic)}/${id}`, {method: 'DELETE'}); } catch (e) {} }
@@ -732,12 +745,9 @@ function renderSet() {
       <button id="sTest" style="width:100%;margin-top:8px">🔔 テスト通知を送る</button></div>
     <div class="card"><b>写真</b><label>保存サイズ（長辺）</label>
       <div class="grid3">${[1280, 960, 640].map(n => `<button data-ps="${n}" class="${S.photoSize === n ? 'sel' : ''}">${n}px</button>`).join('')}</div></div>
-    <div class="card"><b>ロック</b><label>アプリを離れてから自動でロックするまで</label>
-      <select id="sLock">${[5, 15, 30, 60, 180].map(n => `<option value="${n}" ${S.autoLockMin === n ? 'selected' : ''}>${n < 60 ? n + '分' : n / 60 + '時間'}</option>`).join('')}</select>
-      <button class="ghost" id="sPw" style="width:100%;margin-top:10px">🔑 パスワードを変更</button></div>
     <div class="card"><b>お酒ボタン</b><p class="sub small">名前・量・度数を自由に変更できます。</p><div id="sPre"></div>
       <div class="row" style="margin-top:8px"><button id="sPreAdd">➕ 追加</button><button class="ghost" id="sPreReset">初期に戻す</button></div></div>
-    <div class="card"><b>バックアップ</b><p class="sub small">記録はこのiPhoneの中だけにあります。機種変更やSafariのデータ消去に備えて、ときどき書き出して「ファイル」アプリ等に保存してください（暗号化されたまま書き出されます。読み込みには同じパスワードが必要）。</p>
+    <div class="card"><b>バックアップ</b><p class="sub small">記録はこのiPhoneの中だけにあります。機種変更やデータ消去に備えて、ときどき書き出して「ファイル」アプリ等に保存してください。<b>書き出したファイルは暗号化されない</b>ので、置き場所に気をつけてください。</p>
       <div class="row"><button id="sExp">⬇️ 書き出す</button><button id="sImp">⬆️ 読み込む</button></div></div>
     <div class="card"><button class="danger" id="sWipe" style="width:100%">⚠️ すべてのデータを消去</button></div>
     <p class="sub small" style="text-align:center">NomiMori v${VERSION}<br>血中アルコールはWatson式＋Widmark法による推定（分解速度0.15mg/mL/時）。医療・運転の判断には使えません。</p>`;
@@ -748,8 +758,6 @@ function renderSet() {
   $('#sCopy').onclick = () => { navigator.clipboard.writeText(S.ntfyTopic).then(() => toast('コピーしました')); };
   $('#sTest').onclick = async () => { const id = await ntfy('NomiMoriからのテスト通知です🍶', 'NomiMori'); if (id) toast('送信しました。ntfyアプリを確認してください'); };
   bindPick(V, 'ps', v => { S.photoSize = +v; save(); });
-  $('#sLock').onchange = () => { S.autoLockMin = +$('#sLock').value; save(); };
-  $('#sPw').onclick = changePw;
   const drawPre = () => {
     $('#sPre').innerHTML = S.presets.map((p, i) => `<div class="row" style="margin-top:6px"><input value="${esc(p.em)}" data-pe="${i}" style="flex:.6;text-align:center"><input value="${esc(p.name)}" data-pn="${i}" style="flex:3"><input type="number" value="${p.ml}" data-pm="${i}" style="flex:1.2" inputmode="numeric"><input type="number" value="${p.abv}" data-pa="${i}" style="flex:1" inputmode="decimal"><button class="x" data-px="${i}">×</button></div>`).join('')
       + '<div class="sub small" style="margin-top:4px">絵文字 ／ 名前 ／ ml ／ %</div>';
@@ -763,27 +771,16 @@ function renderSet() {
   $('#sExp').onclick = exportData;
   $('#sImp').onclick = () => { $('#fileImport').value = ''; $('#fileImport').click(); };
   $('#sWipe').onclick = async () => {
-    if (!confirm('本当にすべての記録・写真・パスワードを消去しますか？')) return;
+    if (!confirm('本当にすべての記録と写真を消去しますか？')) return;
     if (prompt('確認のため「けす」と入力してください') !== 'けす') return;
-    await idb('kv', 'readwrite', s => s.clear()); await idb('photos', 'readwrite', s => s.clear()); revokeAll(); showLock();
+    await clearAll(); location.reload();
   };
-}
-async function changePw() {
-  const a = prompt('新しいパスワード（4文字以上）'); if (!a) return; if (a.length < 4) return alert('4文字以上にしてください');
-  if (prompt('もう一度入力') !== a) return alert('一致しません');
-  toast('暗号化しなおしています…');
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 300000, nk = await deriveKey(a, salt, iter);
-  const keys = await phKeys();
-  for (const k of keys) { const p = await decBytes(await phGet(k)); await phSet(k, await encBytes(p, nk)); }
-  KEY = nk;
-  await kvSet('meta', {salt: b64(salt), iter, check: await encBytes(enc8.encode('nomimori'))});
-  await saveNow(); toast('パスワードを変更しました');
 }
 async function exportData() {
   await saveNow(); toast('書き出し中…');
-  const meta = await kvGet('meta'), main = await kvGet('main'), photos = {};
-  for (const k of await phKeys()) photos[k] = b64(new Uint8Array(await phGet(k)));
-  const json = JSON.stringify({app: 'NomiMori', v: 1, at: Date.now(), meta: {salt: meta.salt, iter: meta.iter, check: b64(new Uint8Array(meta.check))}, main: b64(new Uint8Array(main)), photos});
+  const photos = {};
+  for (const k of await phKeys()) photos[k] = b64(await decBytes(await phGet(k)));
+  const json = JSON.stringify({app: 'NomiMori', v: 2, at: Date.now(), state, photos});
   const d = new Date(); const name = `NomiMori-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
   const file = new File([json], name, {type: 'application/json'});
   if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -793,16 +790,22 @@ $('#fileImport').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text()); if (j.app !== 'NomiMori') throw 0;
-    const pw = prompt('バックアップを作ったときのパスワード'); if (!pw) return;
-    const k = await deriveKey(pw, unb64(j.meta.salt), j.meta.iter);
-    try { await decBytes(unb64(j.meta.check), k); } catch (er) { return alert('パスワードが違います'); }
+    let st = j.state, photos = {};
+    if (j.v === 2) {
+      for (const [k, v] of Object.entries(j.photos)) photos[k] = unb64(v);
+    } else {
+      const pw = prompt('バックアップ(v0.1)を作ったときのパスワード'); if (!pw) return;
+      const k = await deriveKey(pw, unb64(j.meta.salt), j.meta.iter);
+      try { await decBytes(unb64(j.meta.check), k); } catch (er) { return alert('パスワードが違います'); }
+      st = JSON.parse(dec8.decode(await decBytes(unb64(j.main), k)));
+      for (const [key, v] of Object.entries(j.photos)) photos[key] = await decBytes(unb64(v), k);
+    }
+    if (!st || !Array.isArray(st.sessions)) throw 0;
     if (!confirm('今のデータをバックアップの内容で置き換えます。よろしいですか？')) return;
     await idb('photos', 'readwrite', s => s.clear());
-    for (const [key, val] of Object.entries(j.photos)) await phSet(key, unb64(val));
-    await kvSet('meta', {salt: j.meta.salt, iter: j.meta.iter, check: unb64(j.meta.check)});
-    await kvSet('main', unb64(j.main));
-    KEY = k; state = JSON.parse(dec8.decode(await decBytes(unb64(j.main)))); migrate(); revokeAll();
-    toast('読み込みました（パスワードはバックアップ時のものになります）'); go('log');
+    for (const [key, v] of Object.entries(photos)) await phSet(key, await encBytes(v));
+    state = st; migrate(); await saveNow(); revokeAll();
+    toast('読み込みました'); go('log');
   } catch (er) { alert('バックアップファイルを読み込めませんでした'); }
 };
 
@@ -815,7 +818,7 @@ setInterval(() => {
 }, 30000);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-showLock();
+boot();
 </script>
 </body>
 </html>
