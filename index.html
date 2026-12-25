@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 <input type="file" id="fileImport" accept=".json,application/json" hidden>
 <script>
 'use strict';
-const VERSION = '0.2';
+const VERSION = '0.3';
 document.getElementById('ver').textContent = 'v' + VERSION;
 
 /* ================= 共通 ================= */
@@ -337,18 +337,44 @@ function threshold() {
 }
 
 /* ================= 通知 (ntfy) ================= */
-async function ntfy(message, title, atTs, tags) {
-  const topic = state.settings.ntfyTopic; if (!topic) { toast('トピック名が空です'); return null; }
-  if (atTs && atTs < Date.now() + 20000) return null;
+function ntfyURL(topic, message, title, atTs, tags) {
   const q = new URLSearchParams({message, title, priority: '4'});
   if (tags && tags.length) q.set('tags', tags.join(','));
   if (atTs) q.set('delay', String(Math.floor(atTs / 1000)));
-  try {
-    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}/publish?${q}`, {cache: 'no-store'});
-    const text = await r.text();
-    if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 120)}`);
-    try { return JSON.parse(text).id || null; } catch (e) { return null; }
-  } catch (e) { alert('通知の送信に失敗しました\n' + e.name + ': ' + e.message); return null; }
+  return `https://ntfy.sh/${encodeURIComponent(topic)}/publish?${q}`;
+}
+// 方法1: 通常の通信（結果を確認できる） 方法2: 返事を読まない通信 方法3: 画像読み込みを利用
+async function sendNormal(url) {
+  const r = await fetch(url, {cache: 'no-store'}); const text = await r.text();
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 120)}`);
+  try { return JSON.parse(text).id || null; } catch (e) { return null; }
+}
+const sendNoCors = url => fetch(url, {mode: 'no-cors', cache: 'no-store'});
+const sendImage = url => new Promise(res => {
+  const img = new Image(); const done = () => res();
+  img.onload = img.onerror = done; setTimeout(done, 5000); img.src = url;
+});
+async function ntfy(message, title, atTs, tags) {
+  const topic = state.settings.ntfyTopic; if (!topic) { toast('トピック名が空です'); return null; }
+  if (atTs && atTs < Date.now() + 20000) return null;
+  const url = ntfyURL(topic, message, title, atTs, tags);
+  try { return await sendNormal(url); }
+  catch (e) {
+    if (String(e.message).startsWith('HTTP')) { alert('通知の送信に失敗しました\n' + e.message); return null; }
+    try { await sendNoCors(url); } catch (e2) { await sendImage(url); }
+    return null;
+  }
+}
+async function ntfyTest() {
+  const topic = state.settings.ntfyTopic; if (!topic) return toast('トピック名が空です');
+  toast('3通りで送信中…');
+  const out = [];
+  const run = async (label, fn) => {
+    try { await fn(ntfyURL(topic, `テスト通知（${label}）`, 'NomiMori')); out.push(`${label}: 送信処理OK`); }
+    catch (e) { out.push(`${label}: 失敗 ${e.name} ${e.message}`); }
+  };
+  await run('方法1', sendNormal); await run('方法2', sendNoCors); await run('方法3', sendImage);
+  alert(out.join('\n') + '\n\nntfyアプリに届いた「方法」の番号を確認してください（方法3は届かなくても「OK」と出ます）。');
 }
 async function ntfyCancel(ids) {
   for (const id of ids || []) { try { await fetch(`https://ntfy.sh/${encodeURIComponent(state.settings.ntfyTopic)}/${id}`, {method: 'DELETE'}); } catch (e) {} }
@@ -359,7 +385,7 @@ async function scheduleReturn(s) {
   const a = await ntfy(`あと15分で帰る時間（${hm(s.returnAt)}）です。お水を1杯どうぞ💧`, 'NomiMori：そろそろ', s.returnAt - 15 * 60000, ['hourglass']);
   const b = await ntfy(`帰る予定の${hm(s.returnAt)}になりました。今日はここまで！`, 'NomiMori：帰る時間です', s.returnAt, ['house']);
   s.notif = [a, b].filter(Boolean); save();
-  if (s.notif.length) toast(`${hm(s.returnAt)} の通知を予約しました`);
+  if (s.returnAt > Date.now()) toast(`${hm(s.returnAt)} の通知を予約しました（ntfyで確認）`);
 }
 function nextCheckTime(end) { const d = new Date(end); d.setHours(10, 0, 0, 0); let t = d.getTime(); while (t < end + 4 * 3600000) t += 86400000; return t; }
 
@@ -400,6 +426,7 @@ function renderNow() {
         ${ratio >= 1 ? '<div style="color:var(--red);font-weight:700;margin-top:4px">⚠️ 二日酔いラインを超えました</div>' : ratio >= .75 ? '<div style="color:var(--orange);font-weight:700;margin-top:4px">そろそろラインです</div>' : ''}` : ''}
       <div style="margin-top:10px">${DISCLAIMER}</div>
     </div>
+    <button id="amtBtn" class="${amtMode ? 'sel' : ''}" style="width:100%;padding:16px;font-weight:700;margin-bottom:10px">${amtMode ? '🔢 お酒を選んでください（もう一度押すとやめる）' : '🔢 量を指定'}</button>
     <div class="grid2" id="drinkGrid">${state.settings.presets.map(p => `<button class="drink" data-p="${p.id}"><span class="em">${esc(p.em)}</span>${esc(p.name)}<span class="d">${p.ml}ml・${p.abv}%</span></button>`).join('')}
       <button class="drink" id="otherDrink"><span class="em">➕</span>その他<span class="d">量と度数を入力</span></button></div>
     <div style="margin:10px 0"><button class="water" id="waterBtn">💧 水（チェイサー）1杯</button></div>
@@ -414,8 +441,10 @@ function renderNow() {
   v.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     if (!guard()) return;
     const p = state.settings.presets.find(x => x.id === b.dataset.p);
+    if (amtMode) return amountSheet(s, p);
     addDrink(s, {name: p.name, em: p.em, ml: p.ml, abv: p.abv}, Date.now());
   });
+  $('#amtBtn').onclick = () => { amtMode = !amtMode; renderNow(); };
   $('#otherDrink').onclick = () => drinkSheet(s, Date.now());
   $('#waterBtn').onclick = () => {
     if (!guard()) return;
@@ -444,6 +473,22 @@ function tipCard() {
 function addDrink(s, d, t) {
   const item = Object.assign({id: uid(), t}, d); s.drinks.push(item); save(); render();
   toast(`${d.em || '🍶'} ${d.name} を追加（${s.drinks.length}杯目）`, () => { s.drinks = s.drinks.filter(x => x.id !== item.id); save(); render(); });
+}
+let amtMode = false;
+function amountSheet(s, p) {
+  openSheet(`<h2>${esc(p.em)} ${esc(p.name)}</h2>
+    <label>量（ml）</label><input type="number" id="amMl" inputmode="decimal" placeholder="${p.ml}" style="font-size:36px;text-align:center;padding:14px">
+    <div class="grid3" style="margin-top:10px">${[30, 80, 100, 180, 350, 500].map(n => `<button data-ml="${n}" style="padding:16px;font-size:18px">${n === 180 ? 'コップ180' : n}</button>`).join('')}</div>
+    <label>度数（%）</label><input type="number" id="amAbv" inputmode="decimal" value="${p.abv}">
+    <button class="big pri" id="amGo" style="margin-top:16px">追加</button>`, () => { amtMode = false; render(); });
+  $('#sheetIn').querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { $('#amMl').value = b.dataset.ml; });
+  $('#amGo').onclick = () => {
+    const ml = +$('#amMl').value, abv = +$('#amAbv').value;
+    if (!(ml > 0 && ml <= 5000) || !(abv > 0 && abv <= 100)) return alert('量と度数を確認してください');
+    amtMode = false; closeSheet();
+    addDrink(s, {name: `${p.name.replace(/\s*(中ジョッキ|500缶|グラス|1合|割り1杯|シングル)$/, '')} ${ml}ml`, em: p.em, ml, abv}, Date.now());
+  };
+  setTimeout(() => $('#amMl') && $('#amMl').focus(), 50);
 }
 function renderDrinkList(s, el, rerender) {
   const items = [...s.drinks.map(d => ({k: 'd', t: d.t, d})), ...(s.waters || []).map(t => ({k: 'w', t}))].sort((a, b) => b.t - a.t);
@@ -756,7 +801,7 @@ function renderSet() {
   [['#sAge', 'age'], ['#sH', 'height'], ['#sW', 'weight']].forEach(([q, k]) => $(q).onchange = () => { S[k] = $(q).value; save(); });
   $('#sTopic').onchange = () => { S.ntfyTopic = $('#sTopic').value.trim().replace(/[^\w-]/g, ''); $('#sTopic').value = S.ntfyTopic; save(); };
   $('#sCopy').onclick = () => { navigator.clipboard.writeText(S.ntfyTopic).then(() => toast('コピーしました')); };
-  $('#sTest').onclick = async () => { const id = await ntfy('NomiMoriからのテスト通知です🍶', 'NomiMori'); if (id) toast('送信しました。ntfyアプリを確認してください'); };
+  $('#sTest').onclick = ntfyTest;
   bindPick(V, 'ps', v => { S.photoSize = +v; save(); });
   const drawPre = () => {
     $('#sPre').innerHTML = S.presets.map((p, i) => `<div class="row" style="margin-top:6px"><input value="${esc(p.em)}" data-pe="${i}" style="flex:.6;text-align:center"><input value="${esc(p.name)}" data-pn="${i}" style="flex:3"><input type="number" value="${p.ml}" data-pm="${i}" style="flex:1.2" inputmode="numeric"><input type="number" value="${p.abv}" data-pa="${i}" style="flex:1" inputmode="decimal"><button class="x" data-px="${i}">×</button></div>`).join('')
