@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 <input type="file" id="fileImport" accept=".json,application/json" hidden>
 <script>
 'use strict';
-const VERSION = '0.3';
+const VERSION = '0.4';
 document.getElementById('ver').textContent = 'v' + VERSION;
 
 /* ================= 共通 ================= */
@@ -166,7 +166,7 @@ const DEFAULT_PRESETS = [
 let state = null; // {settings, sessions, photos}
 function blankState() {
   return {
-    settings: { sex:'m', age:'', height:'', weight:'', ntfyTopic:'nomimori-' + Math.random().toString(36).slice(2, 10),
+    settings: { sex:'m', age:'', height:'', weight:'', 
       photoSize:1280, presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)) },
     sessions: [], photos: []
   };
@@ -336,59 +336,6 @@ function threshold() {
   return {g: best.c, err: best.err, n: pts.length};
 }
 
-/* ================= 通知 (ntfy) ================= */
-function ntfyURL(topic, message, title, atTs, tags) {
-  const q = new URLSearchParams({message, title, priority: '4'});
-  if (tags && tags.length) q.set('tags', tags.join(','));
-  if (atTs) q.set('delay', String(Math.floor(atTs / 1000)));
-  return `https://ntfy.sh/${encodeURIComponent(topic)}/publish?${q}`;
-}
-// 方法1: 通常の通信（結果を確認できる） 方法2: 返事を読まない通信 方法3: 画像読み込みを利用
-async function sendNormal(url) {
-  const r = await fetch(url, {cache: 'no-store'}); const text = await r.text();
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 120)}`);
-  try { return JSON.parse(text).id || null; } catch (e) { return null; }
-}
-const sendNoCors = url => fetch(url, {mode: 'no-cors', cache: 'no-store'});
-const sendImage = url => new Promise(res => {
-  const img = new Image(); const done = () => res();
-  img.onload = img.onerror = done; setTimeout(done, 5000); img.src = url;
-});
-async function ntfy(message, title, atTs, tags) {
-  const topic = state.settings.ntfyTopic; if (!topic) { toast('トピック名が空です'); return null; }
-  if (atTs && atTs < Date.now() + 20000) return null;
-  const url = ntfyURL(topic, message, title, atTs, tags);
-  try { return await sendNormal(url); }
-  catch (e) {
-    if (String(e.message).startsWith('HTTP')) { alert('通知の送信に失敗しました\n' + e.message); return null; }
-    try { await sendNoCors(url); } catch (e2) { await sendImage(url); }
-    return null;
-  }
-}
-async function ntfyTest() {
-  const topic = state.settings.ntfyTopic; if (!topic) return toast('トピック名が空です');
-  toast('3通りで送信中…');
-  const out = [];
-  const run = async (label, fn) => {
-    try { await fn(ntfyURL(topic, `テスト通知（${label}）`, 'NomiMori')); out.push(`${label}: 送信処理OK`); }
-    catch (e) { out.push(`${label}: 失敗 ${e.name} ${e.message}`); }
-  };
-  await run('方法1', sendNormal); await run('方法2', sendNoCors); await run('方法3', sendImage);
-  alert(out.join('\n') + '\n\nntfyアプリに届いた「方法」の番号を確認してください（方法3は届かなくても「OK」と出ます）。');
-}
-async function ntfyCancel(ids) {
-  for (const id of ids || []) { try { await fetch(`https://ntfy.sh/${encodeURIComponent(state.settings.ntfyTopic)}/${id}`, {method: 'DELETE'}); } catch (e) {} }
-}
-async function scheduleReturn(s) {
-  await ntfyCancel(s.notif); s.notif = [];
-  if (!s.returnAt || s.end) { save(); return; }
-  const a = await ntfy(`あと15分で帰る時間（${hm(s.returnAt)}）です。お水を1杯どうぞ💧`, 'NomiMori：そろそろ', s.returnAt - 15 * 60000, ['hourglass']);
-  const b = await ntfy(`帰る予定の${hm(s.returnAt)}になりました。今日はここまで！`, 'NomiMori：帰る時間です', s.returnAt, ['house']);
-  s.notif = [a, b].filter(Boolean); save();
-  if (s.returnAt > Date.now()) toast(`${hm(s.returnAt)} の通知を予約しました（ntfyで確認）`);
-}
-function nextCheckTime(end) { const d = new Date(end); d.setHours(10, 0, 0, 0); let t = d.getTime(); while (t < end + 4 * 3600000) t += 86400000; return t; }
-
 /* ================= 今夜タブ ================= */
 function pendingCheck() { return state.sessions.filter(s => s.end && !s.check && s.drinks.length && Date.now() > s.end + 3 * 3600000).sort((a, b) => b.end - a.end)[0]; }
 function renderNow() {
@@ -510,7 +457,7 @@ function startSheet() {
   const now = Date.now(); const def = new Date(now + 3 * 3600000); def.setMinutes(def.getMinutes() < 30 ? 30 : 60, 0, 0);
   const tmp = {ret: hm(def.getTime()), sleep: null, food: 'light'};
   openSheet(`<h2>🍻 飲み始め</h2>
-    <label>帰る予定時刻（通知します）</label>
+    <label>帰る予定時刻（画面に表示します）</label>
     <div class="row"><input type="time" id="stRet" value="${tmp.ret}" style="font-size:22px"><button id="stNoRet" class="ghost">未定</button></div>
     <div class="grid3" style="margin-top:8px"><button data-q="2">+2時間</button><button data-q="3">+3時間</button><button data-q="4">+4時間</button></div>
     <label>前日の睡眠</label>${sleepButtons(tmp.sleep)}
@@ -524,9 +471,8 @@ function startSheet() {
   bindPick(R, 'fd', v => tmp.food = v);
   $('#stGo').onclick = async () => {
     const s = {id: uid(), start: Date.now(), end: null, returnAt: $('#stRet').value ? timeToTs(Date.now(), $('#stRet').value) : null,
-      sleep: tmp.sleep, food: tmp.food, place: $('#stPlace').value.trim(), drinks: [], waters: [], notif: [], check: null};
+      sleep: tmp.sleep, food: tmp.food, place: $('#stPlace').value.trim(), drinks: [], waters: [], check: null};
     state.sessions.push(s); save(); closeSheet(); go('now');
-    if (s.returnAt) scheduleReturn(s);
   };
 }
 function pastSheet() {
@@ -538,7 +484,7 @@ function pastSheet() {
   $('#psGo').onclick = () => {
     const st = new Date($('#psS').value).getTime(), en = new Date($('#psE').value).getTime();
     if (!(st < en)) return alert('時刻を確認してください');
-    const s = {id: uid(), start: st, end: en, returnAt: null, sleep: null, food: 'light', place: '', drinks: [], waters: [], notif: [], check: null};
+    const s = {id: uid(), start: st, end: en, returnAt: null, sleep: null, food: 'light', place: '', drinks: [], waters: [], check: null};
     state.sessions.push(s); save(); closeSheet(); detailSheet(s);
   };
 }
@@ -583,16 +529,13 @@ function sessionEditSheet(s) {
     s.place = $('#seP').value.trim(); s.sleep = tmp.sleep; s.food = tmp.food;
     const ns = new Date($('#seS').value).getTime(); if (ns) s.start = ns;
     if (s.end) { const ne = new Date($('#seE').value).getTime(); if (ne > s.start) s.end = ne; save(); closeSheet(); render(); return; }
-    const oldR = s.returnAt; s.returnAt = $('#seR').value ? timeToTs(Date.now(), $('#seR').value) : null;
+    s.returnAt = $('#seR').value ? timeToTs(Date.now(), $('#seR').value) : null;
     save(); closeSheet(); render();
-    if (oldR !== s.returnAt) scheduleReturn(s);
   };
 }
-async function endSession(s) {
+function endSession(s) {
   if (!confirm('飲み終わりにしますか？')) return;
-  s.end = Date.now(); await ntfyCancel(s.notif); s.notif = [];
-  const ct = nextCheckTime(s.end);
-  if (s.drinks.length) { const id = await ntfy('昨日の飲み、体調と楽しさを記録しよう☀️', 'NomiMori：おはようございます', ct, ['sunny']); if (id) s.notif = [id]; }
+  s.end = Date.now(); delete s.notif;
   save(); render();
   const sim = simulate(s, s.end);
   openSheet(`<h2>🏠 おつかれさまでした</h2>
@@ -600,7 +543,7 @@ async function endSession(s) {
     <div class="stat"><span class="sub">水</span><span class="v">${s.waters.length}杯</span></div>
     ${sim && sim.zeroT ? `<div class="stat"><span class="sub">お酒がほぼ抜けるのは（推定）</span><span class="v">${hm(sim.zeroT)}</span></div>` : ''}</div>
     <p>寝る前にもう1杯お水を飲むのがおすすめです💧</p>${DISCLAIMER}
-    <p class="sub">${s.drinks.length ? `明日 ${hm(ct)} ごろ「体調チェック」の通知が届きます。` : ''}</p>`);
+    <p class="sub">${s.drinks.length ? '明日このアプリを開いて、体調と楽しさを記録してください。' : ''}</p>`);
 }
 
 /* ---- 翌日チェック ---- */
@@ -662,7 +605,7 @@ function detailSheet(s) {
     if (!confirm('この飲み会の記録と写真を削除しますか？')) return;
     for (const p of state.photos.filter(p => p.sid === s.id)) { await phDel(p.id); await phDel(p.id + '_t'); }
     state.photos = state.photos.filter(p => p.sid !== s.id); state.sessions = state.sessions.filter(x => x !== s);
-    await ntfyCancel(s.notif); save(); closeSheet(); render();
+    save(); closeSheet(); render();
   };
 }
 
@@ -784,10 +727,6 @@ function renderSet() {
     <div class="card"><b>体格（推定に使います）</b>
       <label>性別（体内の水分量の計算に使用）</label><div class="grid2"><button data-sx="m" class="${S.sex === 'm' ? 'sel' : ''}">男性</button><button data-sx="f" class="${S.sex === 'f' ? 'sel' : ''}">女性</button></div>
       <div class="grid3"><div><label>年齢</label><input type="number" id="sAge" inputmode="numeric" value="${S.age}"></div><div><label>身長 cm</label><input type="number" id="sH" inputmode="decimal" value="${S.height}"></div><div><label>体重 kg</label><input type="number" id="sW" inputmode="decimal" value="${S.weight}"></div></div></div>
-    <div class="card"><b>通知（ntfy）</b>
-      <p class="sub small">iPhoneに「ntfy」アプリを入れて、下のトピック名を購読（Subscribe）してください。帰る15分前・帰る時刻・翌朝10時ごろに届きます。トピック名を知っている人は通知を読めるので、推測されにくい名前のままがおすすめです。</p>
-      <label>トピック名</label><div class="row"><input id="sTopic" value="${esc(S.ntfyTopic)}" style="flex:3"><button id="sCopy">コピー</button></div>
-      <button id="sTest" style="width:100%;margin-top:8px">🔔 テスト通知を送る</button></div>
     <div class="card"><b>写真</b><label>保存サイズ（長辺）</label>
       <div class="grid3">${[1280, 960, 640].map(n => `<button data-ps="${n}" class="${S.photoSize === n ? 'sel' : ''}">${n}px</button>`).join('')}</div></div>
     <div class="card"><b>お酒ボタン</b><p class="sub small">名前・量・度数を自由に変更できます。</p><div id="sPre"></div>
@@ -799,9 +738,6 @@ function renderSet() {
   const V = $('#view');
   bindPick(V, 'sx', v => { S.sex = v; save(); });
   [['#sAge', 'age'], ['#sH', 'height'], ['#sW', 'weight']].forEach(([q, k]) => $(q).onchange = () => { S[k] = $(q).value; save(); });
-  $('#sTopic').onchange = () => { S.ntfyTopic = $('#sTopic').value.trim().replace(/[^\w-]/g, ''); $('#sTopic').value = S.ntfyTopic; save(); };
-  $('#sCopy').onclick = () => { navigator.clipboard.writeText(S.ntfyTopic).then(() => toast('コピーしました')); };
-  $('#sTest').onclick = ntfyTest;
   bindPick(V, 'ps', v => { S.photoSize = +v; save(); });
   const drawPre = () => {
     $('#sPre').innerHTML = S.presets.map((p, i) => `<div class="row" style="margin-top:6px"><input value="${esc(p.em)}" data-pe="${i}" style="flex:.6;text-align:center"><input value="${esc(p.name)}" data-pn="${i}" style="flex:3"><input type="number" value="${p.ml}" data-pm="${i}" style="flex:1.2" inputmode="numeric"><input type="number" value="${p.abv}" data-pa="${i}" style="flex:1" inputmode="decimal"><button class="x" data-px="${i}">×</button></div>`).join('')
